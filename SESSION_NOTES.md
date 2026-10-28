@@ -1,5 +1,34 @@
 # Session notes
 
+## 2026-10-27 — Coverage repair: 18 plans' discovery fixed
+
+**Done**
+- Triaged the 32 plans the Coverage tab flags (25 structural, 7 overdue): a read-only probe, then five
+  read-only investigators, each testing configs in memory. Fixed 18 in `data/known_plans.json`; together
+  they find ~870 new 2026-or-undated documents (sbcers 212, ers_texas 121, bcers_city ~22 after excluding
+  old uploads, safppf 82, sbcera 53, vt_pension 46, fpdr_or 43...). Verified by discovery only; nothing downloaded.
+- `fetcher.py`: platform links with no extension (Diligent, OnBoard, Granicus, Portland efiles, DERP slugs);
+  four date shapes (20261021, 06262026, 26-10-14, march-10-2026), added last so no existing parse changes;
+  `{year}` placeholder, `listing_pages`, `honour_base_href`, `json_html_field` + `link_base_url` (NYCPPF).
+- Bug fixed on the way: `download_document` reuses a file already on disk under the same name, so two
+  documents both named `Open-Agenda.pdf` (BCERS) or `Agenda.pdf` (Granicus) got one file's text. Names now
+  get a URL hash when they collide or come from link text.
+- `wv_imb`, `gmebs_ga`, `fdny_pension` marked `no_materials` (nothing public; FDNY is YouTube only).
+
+**Broken / unsure**
+- Tested from a residential IP only; GHA runs from a datacentre. NYCPPF (Akamai), sbcers (Cloudflare),
+  fcera_ca and inprs (Playwright) are the likeliest to fail there. Check the first pipeline run after push.
+- Not fixed: vcera (PrimeGov needs an API adapter), surs_il (minutes are now HTML posts, not PDFs),
+  mcers_md's pre-2026 `/archival-document?` links. bcers_md stopped posting after March; wrs_wy only posts
+  approved minutes, late; mcera waits on the Mac mini job.
+- Phantom plans, awaiting James: `ocers_fl` duplicates OCERS California (same page; its 5 documents,
+  IPS, video source and performance rows are OCERS's), and `rcera_ca` (Riverside County is in CalPERS).
+
+**Next**
+1. Push, then read the next daily pipeline log for the 18 plans; move any that fail from GHA to the mini list.
+2. Remove the two phantom plans and reassign ocers_fl's 5 documents to ocers (live data; James's call).
+3. PrimeGov adapter for VCERA; HTML-minutes support for SURS.
+
 ## 2026-10-24 — Fund status tightened and re-extracted; Crowding faster; Coverage tab
 
 **Done**
@@ -295,31 +324,8 @@ step from now on; WAF-blocked plans only sync when the Mac mini job runs, which 
 **Next**
 1. Make `upsert_plan` update registry fields, so registry fixes reach the DB.
 
-## 2026-10-11 — Every cron but weekly-watch stopped on 13 Sep; CAFR refresh saved nothing
+## History
 
-**Done**
-- 7c4b000 (pushed): `ANTHROPIC_API_KEY` at job level in seven workflows. The credit preflight ran
-  before any step that set the key, failed "key missing" every run since 13 Sep, and skipped the work.
-- 6666794 (pushed): `refresh_cafrs.refresh_plan` falls back to the prior FY after a failed download.
-- b828324 (pushed): curated FY2025 URLs, below.
-- `cafr_url_by_year` in `data/known_plans.json`, checked first by `fetch_cafr.resolve_cafr_url_for_year`;
-  74 plans given a curated FY2025 URL. A curated URL is saved as its curated year even when the cover parser disagrees.
-
-**Why**
-- 1 Sep refresh saved 0 of 148. Templates bake in upload-date folders, and URLs carry `/2026/03/` folders or
-  "FY25" that `year_from_url` misreads; the cover parser reads "2025 and 2024" covers as 2024 and image covers
-  as None. Curating the URL per year sidesteps all three. Dry run against scratch SQLite: 74/74 saved as FY2025.
-
-**Broken / unsure**
-- `fiscal_year_end` fixed in `known_plans.json` for 24 plans (20 to 12-31, ers_texas/trs_texas 08-31,
-  dcrb/jaxpf_fl 09-30), each from the report cover. Re-ran the refresh dry run as of 1 Nov: still FY2025.
-  **Neon `plans.fiscal_year_end` still says 06-30** for all 24: `upsert_plan` only inserts, so the JSON
-  never reaches it. The app's FYE column and twin as-of dates read the DB copy. Unsure: nic_ne, ocers_fl.
-- No FY2025 found: gmebs_ga, ri_ers (Cloudflare), pgcers_md, trs_texas (Imperva), sdrs_sd, wperp (not out),
-  ers_hi (not out), cccera (Issuu only), rcera_ca and ocers_fl (registry entries look wrong), atlanta_ers, ucrp.
-- `_cafr_overrides.json` is not read by the monthly refresh at all.
-
-**Next**
-1. Dispatch monthly-cafr-refresh, then the missed weekly → monthly → quarterly runs.
-2. Update the 24 `fiscal_year_end` values in Neon (needs James's OK), then rebuild twins.
-3. Each year, add the new FY's URLs to `cafr_url_by_year` (or make landing scraping year-aware).
+- 2026-10-11 — Every cron but weekly-watch had stopped since 13 Sep (preflight ran before the API key was
+  set); fixed, and 74 plans given a curated FY2025 CAFR URL (`cafr_url_by_year`). Neon `plans.fiscal_year_end`
+  still 06-30 for 24 plans whose JSON was corrected; `upsert_plan` only inserts.

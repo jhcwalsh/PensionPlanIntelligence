@@ -147,3 +147,108 @@ def test_hyphenated_us_dates_parse():
     assert fetcher.parse_date_from_text("audit-committee-meeting-minutes-12-10-2025.pdf") \
         == datetime(2025, 12, 10)
     assert fetcher.parse_date_from_text("BoardMeeting_7-31-24.pdf") == datetime(2024, 7, 31)
+
+
+# ---------------------------------------------------------------------------
+# Coverage repair, 2026-10-27. 21 plans found nothing; most had moved to a
+# meeting platform whose links carry no file extension, or named files with
+# a date shape the parser did not know.
+# ---------------------------------------------------------------------------
+
+def test_compact_and_two_digit_year_dates_parse():
+    assert fetcher.parse_date_from_text("AGENDA-20261021-1.pdf") == datetime(2026, 10, 21)
+    assert fetcher.parse_date_from_text("BoardMinutes06262026.pdf") == datetime(2026, 6, 26)
+    assert fetcher.parse_date_from_text("26-10-14+BOR+Agenda_Web.pdf") == datetime(2026, 10, 14)
+    assert fetcher.parse_date_from_text("2731_A_EXECUTIVE_COMMITTEE_26-10-20_Agenda.pdf") \
+        == datetime(2026, 10, 20)
+    assert fetcher.parse_date_from_text("agenda-march-10-2026-board-trustees-meeting.pdf") \
+        == datetime(2026, 3, 10)
+
+
+def test_new_date_shapes_do_not_change_what_already_parsed():
+    assert fetcher.parse_date_from_text("BoardMeeting_7-31-24.pdf") == datetime(2024, 7, 31)
+    assert fetcher.parse_date_from_text("Act 2026-286 Return-to-Work") is None
+    # Long ids and cache-busters are not dates.
+    assert fetcher.parse_date_from_text("x.pdf?lastModified=639281921270270000") is None
+    assert fetcher.parse_date_from_text("11-18 Agenda.pdf?t=202610271148190") is None
+    assert fetcher.parse_date_from_text("https://efiles.portlandoregon.gov/record/18127533/file/document") is None
+
+
+def test_meeting_platform_links_are_documents():
+    for url in (
+        "https://fcera.community.diligentoneplatform.com/document/37376/?printPdf=true&lastModified=6392",
+        "https://fairfaxcountyretirement.community.diligentoneplatform.com/document/55414?lastModified=6392",
+        "https://efiles.portlandoregon.gov/record/18127533/file/document",
+        "https://sdcera.granicus.com/AgendaViewer.php?view_id=2&clip_id=1163",
+        "https://sdcera.granicus.com/MinutesViewer.php?view_id=2&clip_id=1163&doc_id=x",
+        "https://public.onboardmeetings.com/Meeting/ZQyPM00%2FW/abc123/Agenda Document",
+        "https://derp.org/april-2026/",
+        "https://derp.org/april-2026_minutes/",
+    ):
+        assert fetcher.is_doc_url(url, ""), url
+
+
+def test_generic_names_get_a_url_hash_so_documents_cannot_overwrite_each_other():
+    """download_document reuses a file already on disk under the same name, so
+    two different documents both called Agenda.pdf would share one file's text."""
+    a = fetcher.make_filename("https://sdcera.granicus.com/AgendaViewer.php?view_id=2&clip_id=1", "Agenda")
+    b = fetcher.make_filename("https://sdcera.granicus.com/AgendaViewer.php?view_id=2&clip_id=2", "Agenda")
+    assert a != b and a.startswith("Agenda") and a.endswith(".pdf")
+    c = fetcher.make_filename("https://efiles.portlandoregon.gov/record/18127533/file/document", "Agenda")
+    d = fetcher.make_filename("https://efiles.portlandoregon.gov/record/18127534/file/document", "Agenda")
+    assert c != d and "18127533" in c
+
+
+def test_year_placeholder_is_filled_in_at_discovery(monkeypatch):
+    seen = []
+    def fake(plan, url=None):
+        seen.append(url or plan["materials_url"])
+        return BeautifulSoup("", "html.parser")
+    monkeypatch.setattr(fetcher, "fetch_page", fake)
+    plan = {"id": "x", "abbreviation": "X", "materials_url": "https://x.test/{year}",
+            "extra_pages": ["https://x.test/agendas/{year}"], "sub_page_pattern": r"x\.test/{year}/\d{2}"}
+    fetcher.discover_document_links(plan)
+    year = str(datetime.now().year)
+    assert seen == [f"https://x.test/{year}", f"https://x.test/agendas/{year}"]
+
+
+_LISTING = BeautifulSoup('<base href="https://x.test/"><a href="may-board-meeting-x1">May</a>', "html.parser")
+_MEETING = BeautifulSoup('<a href="/docs/Agenda%2005-14-2026%20Board.pdf">Agenda</a>', "html.parser")
+
+
+def test_listing_pages_are_crawled_like_the_main_page_and_base_href_is_honoured(monkeypatch):
+    fetched = []
+
+    def fake(plan, url=None):
+        fetched.append(url or plan["materials_url"])
+        return _MEETING if "meeting-x" in (url or "") else _LISTING
+    monkeypatch.setattr(fetcher, "fetch_page", fake)
+    monkeypatch.setattr(fetcher.time, "sleep", lambda s: None)
+    plan = {"id": "x", "abbreviation": "X", "investment_only": False, "honour_base_href": True,
+            "materials_url": "https://x.test/calendar/board",
+            "listing_pages": ["https://x.test/calendar/investment"],
+            "sub_page_pattern": r"-board-meeting-x\d+"}
+    docs = fetcher.discover_document_links(plan)
+    assert "https://x.test/may-board-meeting-x1" in fetched
+    assert "https://x.test/calendar/may-board-meeting-x1" not in fetched
+    assert fetched.count("https://x.test/calendar/investment") == 1
+    assert [d["meeting_date"] for d in docs] == [datetime(2026, 5, 14)]
+
+
+def test_json_html_field_reads_links_out_of_a_content_api(monkeypatch):
+    """NYC Police Pension: www.nyc.gov builds the page in the browser from
+    apps.nyc.gov's content API, and Akamai turns headless Chromium away."""
+    class R:
+        status_code = 200
+        text = ('{"description": "<a href=\\"/assets/nycppf/downloads/pdf/2026 September '
+                'Public Agenda.pdf\\">Download the September 9, 2026 Agenda</a>"}')
+        def raise_for_status(self): pass
+    monkeypatch.setattr(fetcher.requests, "get", lambda *a, **k: R())
+    plan = {"id": "x", "abbreviation": "X", "investment_only": False,
+            "materials_url": "https://apps.nyc.gov/content-api/v1/content/nycppf/{year}",
+            "materials_type": "html_links", "json_html_field": "description",
+            "link_base_url": "https://www.nyc.gov/"}
+    docs = fetcher.discover_document_links(plan)
+    assert [d["url"] for d in docs] == [
+        "https://www.nyc.gov/assets/nycppf/downloads/pdf/2026 September Public Agenda.pdf"]
+    assert docs[0]["meeting_date"] == datetime(2026, 9, 9)

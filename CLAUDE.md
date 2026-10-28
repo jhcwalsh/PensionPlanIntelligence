@@ -12,7 +12,7 @@ Two layered systems sharing one SQLite database (`db/pension.db`, ~64 MB, tracke
    - `datacentre_ip` (6 materials, 2 CAFR) — a residential IP gets through on both. These the Mac mini fetches nightly; see the cadence table below. `urs_ut` joined on 2026-09-10: a runner's browser gets an empty listing page where a residential one gets 291 links, the current board documents among them extensionless router links the fetcher now recognises.
    - `download_403` (`asrs`, `corp_az`, `acrs_pa`, `strs_ohio`) — the listing page renders fine and every PDF 403s, to plain `requests`, to a cookie-carrying session, and to Playwright's own browser request context alike. Discovery without download is worthless, so no host we have serves these.
    - `other` (`frs`, `pgcers_md`) — the listing page itself 403s from a residential IP. `frs` is the mirror image of the group above: its PDFs download fine, it just cannot be discovered.
-   - `no_materials` (`scers_suffolk`, `rsa_al`) — **not blocked, and nothing to fetch.** RSA's board pages hold only Vimeo recordings; its transcripts stopped in 2021. The board page renders from anywhere and is a department directory: 92 anchors, all navigation, and "agenda"/"minutes"/"meeting" appear zero times. It stays on the list so the daily pipeline does not spend a Playwright run on a directory page. Neither a new host nor a new selector helps; only Suffolk publishing something does.
+   - `no_materials` (`scers_suffolk`, `rsa_al`; `wv_imb`, `gmebs_ga`, `fdny_pension` added 2026-10-27) — **not blocked, and nothing to fetch.** RSA's board pages hold only Vimeo recordings; its transcripts stopped in 2021. The board page renders from anywhere and is a department directory: 92 anchors, all navigation, and "agenda"/"minutes"/"meeting" appear zero times. It stays on the list so the daily pipeline does not spend a Playwright run on a directory page. Neither a new host nor a new selector helps; only Suffolk publishing something does.
 
    Never derive that split by reading the `reason` strings; `scripts/waf_blocked_ids.py` is the one source of truth, and anything not classified `datacentre_ip` is excluded from the mini's job so an unclassified new entry is skipped rather than failed nightly.
 2. **Insights automation** (`insights/` package) — composes monthly / quarterly / annual editorial briefings from the existing summaries (the daily digest was retired on 2026-09-12). All auto-publish and email a copy; nothing waits on approval. The weekly cadence still runs but is **silent** (no email, no notes file) because monthly composes from weekly publications — see the cadence-cascade note below.
@@ -416,6 +416,16 @@ sends nothing; an email alert would be a separate job.
 - **Don't run `git add .`** — dozens of untracked scratch files at the repo root (`_cafr_*.json`, `*.log`, `data/known_plans.json.bak*`, screenshots, an empty stray `pension.db` at the repo root) are intentionally left out. Stage by name or path.
 - **CAFR overrides** live in `_cafr_overrides.json` (committed) — manual `{plan_id: pdf_url}` map for plans where URL templates fail. Treat as config, not run-state.
 - **Plan registry** is `data/known_plans.json` (committed). Optional fields: `cafr_url_template` (with `{year}`), `cafr_landing`, `cafr_url`, `playwright_wait_selector`, `sub_page_pattern`. The DB `plans` table doesn't store these CAFR fields; `refresh_cafrs.py` reads them from JSON at runtime.
+  Discovery keys added 2026-10-27 (`fetcher.discover_document_links`): `{year}` in
+  `materials_url`, `listing_pages`, `extra_pages` or `sub_page_pattern` is the
+  current year (VPIC, SCERA, NYCPPF file each year in its own folder);
+  `listing_pages` are crawled like `materials_url`, sub-pages included;
+  `honour_base_href` resolves links against the page's `<base href>`;
+  `json_html_field` + `link_base_url` read links out of a content API's JSON
+  (NYCPPF). Meeting platforms whose links carry no extension (Diligent,
+  OnBoard, Granicus, Portland efiles, AgendaSuite) are recognised by
+  `DOC_URL_PATTERNS`. Two documents with one filename now get separate files;
+  before that, `download_document` handed the second one the first one's bytes.
 - **`db/pension.db` is a local leftover, not the database.** Since the 2026-08-21 cutover it is gitignored and nothing reads it unless `DATABASE_URL` is unset. The stray empty `pension.db` at the repo root is a separate, older accident — ignore both. The live data is in Neon.
 - **Notes vs. publications**: `notes/` directory holds approved markdown briefings (committed, served by Streamlit); `tmp/sent_emails/` holds mock-mode email artifacts (gitignored).
 

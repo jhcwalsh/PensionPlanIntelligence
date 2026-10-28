@@ -66,6 +66,21 @@
       "id": "rsa_al",
       "reason": "ERS and TRS board-meeting pages render from anywhere and hold only Vimeo recordings of each meeting; no agendas, minutes or packets. The archive page's transcripts end in 2021. Probed 2026-09-10. Kept here so the daily run does not spend a fetch on it; the recordings catalogue is the right home for RSA.",
       "blocked_by": "no_materials"
+    },
+    {
+      "id": "wv_imb",
+      "reason": "Not blocked, and nothing to fetch. WVIMB publishes reports, financial statements, policies and charters only: its WordPress document sitemap has no entry matching minutes, agenda, meeting or board book, the trustees page holds bios, and a site search for 'minutes' returns nothing. Probed 2026-10-27; matches the known_plans.json note.",
+      "blocked_by": "no_materials"
+    },
+    {
+      "id": "gmebs_ga",
+      "reason": "Not blocked, and nothing to fetch. GMEBS is run by the Georgia Municipal Association; gacities.com has no board, agenda or minutes page and member material sits behind members.gacities.com. Probed 2026-10-27 (medium confidence: the site has no usable sitemap).",
+      "blocked_by": "no_materials"
+    },
+    {
+      "id": "fdny_pension",
+      "reason": "Not blocked, and nothing to fetch. The FDNY public-meetings page says board meetings are on the FDNY YouTube channel and links no agendas or minutes. Probed 2026-10-27. The recordings catalogue is the right home for it, as for RSA.",
+      "blocked_by": "no_materials"
     }
   ],
   "_how_it_works": "Loaded by pipeline.py, which subtracts every id here from the default plan set on every run, local or hosted -- 'blocked_by' does not affect that, so a plan stays skipped in the cloud whatever its reason. Explicit positional plan_ids on the CLI bypass the filter. scripts/waf_blocked_ids.py reads 'blocked_by' to decide which ids the Mac Mini job should name."

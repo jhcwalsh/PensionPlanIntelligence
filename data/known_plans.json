@@ -126,7 +126,7 @@
     "state": "TX",
     "aum_billions": 31,
     "website": "https://ers.texas.gov",
-    "materials_url": "https://ers.texas.gov/about-ers/ers-board-of-trustees/board-materials",
+    "materials_url": "https://agendasuite.org/iip/erstexas",
     "materials_type": "html_links",
     "investment_only": false,
     "doc_types": [
@@ -138,7 +138,14 @@
     "fiscal_year_end": "08-31",
     "cafr_url_by_year": {
       "2025": "https://www.ers.texas.gov/about-ers/reports-and-studies/reports-on-overall-ers-operations-and-financial-ma/2025-acfr"
-    }
+    },
+    "sub_page_pattern": "agendasuite\\.org/iip/erstexas/meeting/details/\\d+",
+    "sub_page_skip_committee_filter": true,
+    "max_sub_pages": 6,
+    "extra_pages": [
+      "https://ers.texas.gov/about-ers/ers-board-of-trustees/board-materials"
+    ],
+    "notes": "Board books and agenda attachments are on AgendaSuite, one page per meeting; the ers.texas.gov page carries approved minutes only, which lag a meeting or two."
   },
   {
     "id": "frs",
@@ -290,8 +297,8 @@
     "state": "CA",
     "aum_billions": 12,
     "website": "https://www.scers.org",
-    "materials_url": "https://www.scers.gov/retirement-board-meetings",
-    "materials_type": "playwright",
+    "materials_url": "https://www.scers.gov/about/board-of-retirement/board-meetings/",
+    "materials_type": "html_links",
     "investment_only": false,
     "doc_types": [
       "agenda",
@@ -301,7 +308,11 @@
     "fiscal_year_end": "06-30",
     "cafr_url_by_year": {
       "2025": "https://www.scers.gov/wp-content/uploads/2026/04/FY24-25_ACFR.pdf"
-    }
+    },
+    "sub_page_pattern": "scers\\.gov/event/[a-z0-9-]*(board-meeting|investment-forum)[a-z0-9-]*{year}(-\\d)?/?$",
+    "max_sub_pages": 20,
+    "sub_page_skip_committee_filter": true,
+    "notes": "The meetings page lists per-meeting /event/ pages; the PDFs are on those."
   },
   {
     "id": "njdpb",
@@ -564,7 +575,7 @@
     "state": "TX",
     "aum_billions": 2,
     "website": "https://www.safppf.org",
-    "materials_url": "https://www.safppf.org/Agendas-Minutes",
+    "materials_url": "https://www.safppf.org/agendas_minutes.php",
     "materials_type": "html_links",
     "investment_only": false,
     "doc_types": [
@@ -1261,7 +1272,7 @@
     "state": "IN",
     "aum_billions": 45,
     "website": "https://www.in.gov/inprs",
-    "materials_url": "https://www.in.gov/inprs/boardmtgs.htm",
+    "materials_url": "https://www.in.gov/inprs/about-us/overview",
     "materials_type": "playwright",
     "investment_only": false,
     "doc_types": [
@@ -1273,7 +1284,8 @@
     "fiscal_year_end": "06-30",
     "cafr_url_by_year": {
       "2025": "https://www.in.gov/inprs/files/annual-reports/INPRS-Annual-Report-FY25.pdf"
-    }
+    },
+    "notes": "Board minutes are linked from the About Us overview (JS-rendered). No agendas or board books are published there."
   },
   {
     "id": "sf_sfers",
@@ -1325,7 +1337,7 @@
     "state": "MN",
     "aum_billions": 30,
     "website": "https://www.mnpera.org",
-    "materials_url": "https://mnpera.org/board-trustees/minute-archive",
+    "materials_url": "https://www.mnpera.org/event-calendar",
     "materials_type": "html_links",
     "investment_only": false,
     "doc_types": [
@@ -1333,7 +1345,13 @@
       "minutes"
     ],
     "fiscal_year_end": "06-30",
-    "cafr_url_template": "https://mnpera.org/sites/default/files/{year}-annual-comprehensive-financial-report.pdf"
+    "cafr_url_template": "https://mnpera.org/sites/default/files/{year}-annual-comprehensive-financial-report.pdf",
+    "sub_page_pattern": "/[a-z]+-\\d{4}-board-meeting",
+    "sub_page_skip_committee_filter": true,
+    "extra_pages": [
+      "https://www.mnpera.org/board-trustees/minute-archive"
+    ],
+    "notes": "Each meeting's agenda and tabs sit on a /<month>-<year>-board-meeting page, linked from the event calendar only while current; past ones return 403, so a daily run is what catches them. The minute archive lags (Aug 2025 latest on 2026-10-27)."
   },
   {
     "id": "mn_tra",
@@ -1532,19 +1550,20 @@
     "state": "CA",
     "aum_billions": 16,
     "website": "https://www.sbcera.org",
-    "materials_url": "https://sbcera.legistar.com/Calendar.aspx",
-    "materials_type": "playwright",
+    "materials_url": "https://webapi.legistar.com/v1/sbcera/events?$filter=EventDate%20ge%20datetime'2026-01-01'&$orderby=EventDate%20desc",
+    "materials_type": "html_links",
     "investment_only": false,
     "doc_types": [
       "agenda",
       "board_pack",
       "minutes"
     ],
-    "playwright_wait_selector": ".rgRow",
     "fiscal_year_end": "06-30",
     "cafr_url_by_year": {
       "2025": "https://www.sbcera.org/sites/main/files/file-attachments/sbcera_annual_report_fy24-25.pdf?1765226057"
-    }
+    },
+    "scan_embedded_urls": true,
+    "notes": "Legistar's public Web API; the JSON carries direct legistar1.com PDF URLs for each meeting's agenda and minutes. Board packs would need the eventitems endpoint."
   },
   {
     "id": "sdcera",
@@ -1553,8 +1572,8 @@
     "state": "CA",
     "aum_billions": 14,
     "website": "https://www.sdcera.org",
-    "materials_url": "https://www.sdcera.org/about-sdcera/board-of-retirement/board-committee-meetings",
-    "materials_type": "playwright",
+    "materials_url": "https://sdcera.granicus.com/ViewPublisher.php?view_id=2",
+    "materials_type": "html_links",
     "investment_only": false,
     "doc_types": [
       "agenda",
@@ -1565,7 +1584,8 @@
     "cafr_url_template": "https://content.sdcera.org/wp-content/uploads/2024/11/{year}-ACFR-FINAL.pdf",
     "cafr_url_by_year": {
       "2025": "https://content.sdcera.org/wp-content/uploads/2025/11/2025-ACFR-FINAL-DRAFT-web.pdf"
-    }
+    },
+    "notes": "sdcera.org embeds Granicus; view_id=2 is the current year's meetings."
   },
   {
     "id": "dcrb",
@@ -1803,9 +1823,9 @@
     "state": "VT",
     "aum_billions": 6,
     "website": "https://vpic.vermont.gov",
-    "materials_url": "https://vpic.vermont.gov/meetings/meeting-materials",
+    "materials_url": "https://outside.vermont.gov/dept/VPIC/Shared%20Documents/Forms/AllItems.aspx?RootFolder=%2Fdept%2FVPIC%2FShared%20Documents%2FVPIC%20Website%2FMeetings%2FVPIC%20General%20Meetings%2FMeeting%20Materials%2F{year}",
     "materials_type": "playwright",
-    "investment_only": true,
+    "investment_only": false,
     "doc_types": [
       "agenda",
       "board_pack",
@@ -1816,7 +1836,15 @@
     "fiscal_year_end": "06-30",
     "cafr_url_by_year": {
       "2025": "https://legislature.vermont.gov/Documents/2026/Workgroups/Senate%20Government%20Operations/Reports%20and%20Resources/W~Vermont%20Pension%20Investment%20Commission~2026%20Annual%20Report~1-15-2026.pdf"
-    }
+    },
+    "sub_page_pattern": "Meeting%20Materials%2F{year}%2F\\d\\d%2D{year}",
+    "max_sub_pages": 14,
+    "sub_page_skip_committee_filter": true,
+    "extra_pages": [
+      "https://outside.vermont.gov/dept/VPIC/Shared%20Documents/Forms/AllItems.aspx?RootFolder=%2Fdept%2FVPIC%2FShared%20Documents%2FVPIC%20Website%2FMeetings%2FVPIC%20General%20Meetings%2FMeeting%20Agendas%2F{year}",
+      "https://outside.vermont.gov/dept/VPIC/Shared%20Documents/Forms/AllItems.aspx?RootFolder=%2Fdept%2FVPIC%2FShared%20Documents%2FVPIC%20Website%2FMeetings%2FVPIC%20General%20Meetings%2FMeeting%20Minutes%2F{year}"
+    ],
+    "notes": "vpic.vermont.gov is a stub; documents are in a public SharePoint library, one folder per year (Materials then one folder per month)."
   },
   {
     "id": "smcera",
@@ -1846,15 +1874,18 @@
     "aum_billions": 4,
     "website": "https://www.kcera.org",
     "materials_url": "https://www.kcera.org/board-meeting-agendas-minutes",
-    "materials_type": "playwright",
+    "materials_type": "html_links",
     "investment_only": false,
     "doc_types": [
       "agenda",
       "board_pack",
       "minutes"
     ],
-    "playwright_wait_selector": "a[href*=\"kcera-board\"]",
-    "fiscal_year_end": "06-30"
+    "fiscal_year_end": "06-30",
+    "sub_page_pattern": "kcera\\.org/{year}-\\d\\d-\\d\\d-kcera-",
+    "max_sub_pages": 40,
+    "sub_page_skip_committee_filter": true,
+    "notes": "The listing links one page per meeting; agendas and minutes are on those."
   },
   {
     "id": "sj_federated",
@@ -1883,20 +1914,22 @@
     "state": "NY",
     "aum_billions": 31.0,
     "website": "https://www.nyc.gov/content/nycppf/",
-    "materials_url": "https://www.nyc.gov/content/nycppf/pages/monthly-meeting-information",
-    "materials_type": "playwright",
+    "materials_url": "https://apps.nyc.gov/content-api/v1/content/nycppf/{year}",
+    "materials_type": "html_links",
     "investment_only": false,
     "doc_types": [
       "agenda",
       "board_pack",
       "minutes"
     ],
-    "notes": "Hosted under nyc.gov/content/nycppf/; nycppf.org does not exist",
+    "notes": "www.nyc.gov builds its pages in the browser from apps.nyc.gov's content API, and Akamai blocks headless Chromium there. Public agendas only; minutes are not published.",
     "cafr_landing": "https://comptroller.nyc.gov/reports/annual-comprehensive-financial-reports/",
     "fiscal_year_end": "06-30",
     "cafr_url_by_year": {
       "2025": "https://www.nyc.gov/assets/nycppf/downloads/pdf/acfr-fy2025.pdf"
-    }
+    },
+    "json_html_field": "description",
+    "link_base_url": "https://www.nyc.gov/"
   },
   {
     "id": "lafpp",
@@ -2133,7 +2166,7 @@
     "state": "VA",
     "aum_billions": 6.0,
     "website": "https://www.fairfaxcounty.gov/retirement",
-    "materials_url": "https://www.fairfaxcounty.gov/retirement/retirement-systems-board-trustees-meetings",
+    "materials_url": "https://fairfaxcountyretirement.community.diligentoneplatform.com/Portal/MeetingTypeList.aspx",
     "materials_type": "playwright",
     "investment_only": false,
     "doc_types": [
@@ -2142,7 +2175,11 @@
       "minutes"
     ],
     "cafr_url": "https://www.fairfaxcounty.gov/retirement/sites/retirement/files/Assets/ERS%20ACFR%20-%202025.pdf",
-    "fiscal_year_end": "06-30"
+    "fiscal_year_end": "06-30",
+    "sub_page_pattern": "MeetingInformation\\.aspx\\?Id=\\d+",
+    "sub_page_skip_committee_filter": true,
+    "max_sub_pages": 40,
+    "notes": "Diligent Community portal; agendas and packets are on each meeting's page."
   },
   {
     "id": "pbpr_pa",
@@ -2255,9 +2292,9 @@
       "board_pack",
       "minutes"
     ],
-    "sub_page_pattern": "derp-retirement-board-meeting-[\\d]+-[\\d]+-[\\d]+",
+    "sub_page_pattern": "derp-retirement-board-meeting(-\\d+)*/?$",
     "max_sub_pages": 12,
-    "notes": "Main schedules-agendas-minutes page links to individual meeting sub-pages; PDFs in /wp-content/uploads/",
+    "notes": "The schedules page links one page per meeting; its 'Read the full agenda' and 'Read the minutes' links are WordPress slugs that 301 to the PDFs.",
     "fiscal_year_end": "12-31",
     "cafr_url_by_year": {
       "2025": "https://derp.org/wp-content/uploads/2026/06/2025-DERP-ACFR.pdf"
@@ -2347,17 +2384,19 @@
     "state": "OR",
     "aum_billions": 3.0,
     "website": "https://www.portland.gov/fpdr",
-    "materials_url": "https://www.portland.gov/fpdr/trustees/fpdr-agendas-materials-results",
-    "materials_type": "playwright",
+    "materials_url": "https://www.portland.gov/fpdr/trustees/events/past",
+    "materials_type": "html_links",
     "investment_only": false,
     "doc_types": [
       "agenda",
       "board_pack",
       "minutes"
     ],
-    "notes": "portlandfpdr.com defunct; moved to portland.gov/fpdr",
+    "notes": "Agenda, materials and minutes are on each meeting's event page, as Portland efiles records (/record/<id>/file/document).",
     "cafr_url": "https://efiles.portlandoregon.gov/record/17529594/file/document",
-    "fiscal_year_end": "06-30"
+    "fiscal_year_end": "06-30",
+    "sub_page_pattern": "/fpdr/events/\\d{4}/\\d+/\\d+/.*board-meeting",
+    "max_sub_pages": 20
   },
   {
     "id": "fpif_il",
@@ -2387,8 +2426,8 @@
     "state": "CA",
     "aum_billions": 2.8,
     "website": "https://scretire.org",
-    "materials_url": "https://scretire.org/administration/meeting-calendar",
-    "materials_type": "playwright",
+    "materials_url": "https://scera.sonomacounty.gov/administration/meeting-calendar/retirement-board?year={year}",
+    "materials_type": "html_links",
     "investment_only": false,
     "doc_types": [
       "agenda",
@@ -2399,7 +2438,14 @@
     "cafr_url_template": "https://scretire.org/Microsites/SCERA/Documents/Financial/{year}%20ACFR.pdf",
     "cafr_url_by_year": {
       "2025": "https://scretire.org/Microsites/SCERA/Documents/Financial/ACFR%202025.pdf"
-    }
+    },
+    "listing_pages": [
+      "https://scera.sonomacounty.gov/administration/meeting-calendar/investment-committee?year={year}"
+    ],
+    "honour_base_href": true,
+    "sub_page_pattern": "-(retirement-board|investment-committee)-meeting-x\\d+",
+    "max_sub_pages": 20,
+    "notes": "scretire.org redirects to scera.sonomacounty.gov. Meeting links are bare slugs under <base href>, one page per meeting."
   },
   {
     "id": "dpfrs_mi",
@@ -2549,7 +2595,7 @@
     "state": "CA",
     "aum_billions": 2.5,
     "website": "https://fcera.gov",
-    "materials_url": "https://fcera.gov/board-of-retirement/board-agenda-and-audio",
+    "materials_url": "https://fcera.community.diligentoneplatform.com/Portal/MeetingTypeList.aspx",
     "materials_type": "playwright",
     "investment_only": false,
     "doc_types": [
@@ -2557,12 +2603,15 @@
       "board_pack",
       "minutes"
     ],
-    "notes": "Domain changed from fcera.org to fcera.gov",
+    "notes": "Diligent Community portal embedded in fcera.gov; links are JS-rendered, so Playwright.",
     "fiscal_year_end": "06-30",
     "cafr_url_template": "https://www2.co.fresno.ca.us/9200/Attachments/Agendas/{year}/20231220/20231220-6A-FinancialStatementAuditResultsACFR-2Attachment.pdf",
     "cafr_url_by_year": {
       "2025": "https://content.fcera.gov/wp-content/uploads/2025/12/FINAL-ACFR-2025-12.16.25.pdf"
-    }
+    },
+    "sub_page_pattern": "MeetingInformation\\.aspx\\?Id=\\d+",
+    "sub_page_skip_committee_filter": true,
+    "max_sub_pages": 30
   },
   {
     "id": "stancera_ca",
@@ -2626,15 +2675,15 @@
     "state": "MD",
     "aum_billions": 2.5,
     "website": "https://www.montgomerycountymd.gov/mcerp/",
-    "materials_url": "https://www.montgomerycountymd.gov/mcerp/bit/meetings.html",
-    "materials_type": "playwright",
+    "materials_url": "https://www.montgomerycountymd.gov/montgomery-county-employee-retirement-plans/investment-boards/board-investment-trustees-bit/investment-trust-meetings",
+    "materials_type": "html_links",
     "investment_only": false,
     "doc_types": [
       "agenda",
       "board_pack",
       "minutes"
     ],
-    "notes": "Section is /mcerp/ not /mcers",
+    "notes": "Board of Investment Trustees meetings page. Older agendas are wrapped as /archival-document?document=... links, not yet recognised.",
     "cafr_url": "https://www.montgomerycountymd.gov/mcerp/Resources/Files/FY25%20ACFR%20-%20Final.pdf",
     "fiscal_year_end": "06-30",
     "cafr_url_by_year": {
@@ -2685,15 +2734,17 @@
     "state": "MD",
     "aum_billions": 2.3,
     "website": "https://www.bcers.org",
-    "materials_url": "https://www.bcers.org/about-bcers/board-of-trustees/",
-    "materials_type": "playwright",
+    "materials_url": "https://www.bcers.org/publications/",
+    "materials_type": "html_links",
     "investment_only": false,
     "doc_types": [
       "agenda",
       "board_pack",
       "minutes"
     ],
-    "fiscal_year_end": "06-30"
+    "fiscal_year_end": "06-30",
+    "notes": "Agendas and minutes are on /publications/; the board page lists trustees only. Pre-2026 upload folders are excluded: most filenames carry no year, so the date filter cannot drop them.",
+    "exclude_url_pattern": "/uploads/20(1\\d|2[0-5])/"
   },
   {
     "id": "ocers_fl",
@@ -2860,7 +2911,7 @@
     "state": "CA",
     "aum_billions": 4.8,
     "website": "https://www.sbcers.org",
-    "materials_url": "https://www.sbcers.org/board-of-retirement/meetings-agendas-minutes/",
+    "materials_url": "https://public.onboardmeetings.com/Organization/ZQyPM00%2FWIR7MMnkqXwyPAtGXpL8E40IlIWKbCxv4h8A",
     "materials_type": "playwright",
     "investment_only": false,
     "doc_types": [
@@ -2869,7 +2920,10 @@
       "minutes"
     ],
     "notes": "California 1937 Act county fund. AUM ~$4.8B as of FY2023. Board meeting agendas on OnBoard platform; archive in Dropbox. ACFR PDFs directly on sbcers.org/wp-content/uploads/.",
-    "fiscal_year_end": "06-30"
+    "fiscal_year_end": "06-30",
+    "sub_page_pattern": "onboardmeetings\\.com/Meeting/[^/]+/[^/?]+\\?ReturnUrl",
+    "sub_page_skip_committee_filter": true,
+    "max_sub_pages": 12
   },
   {
     "id": "mcera",

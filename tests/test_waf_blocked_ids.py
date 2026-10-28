@@ -119,10 +119,12 @@ def test_the_plan_that_was_never_blocked_is_excluded():
 def test_unreachable_ids_names_exactly_the_residue():
     """Everything Stage 1 does not fix, and therefore the real size of what is
     left: nine of the fourteen. If this set ever empties, A4 is closed.
-    rsa_al joined on 2026-09-10 as no_materials: recordings only."""
+    rsa_al joined on 2026-09-10 as no_materials: recordings only. fdny_pension,
+    gmebs_ga and wv_imb joined on 2026-10-27, the coverage-repair triage: none
+    publishes board materials (FDNY's are YouTube only)."""
     assert waf_blocked_ids.unreachable_ids() == [
-        "acrs_pa", "asrs", "corp_az", "frs", "pgcers_md", "rsa_al",
-        "scers_suffolk", "strs_ohio"]
+        "acrs_pa", "asrs", "corp_az", "fdny_pension", "frs", "gmebs_ga",
+        "pgcers_md", "rsa_al", "scers_suffolk", "strs_ohio", "wv_imb"]
 
 
 def test_stage_one_is_worth_six_materials_plans_and_two_cafrs():

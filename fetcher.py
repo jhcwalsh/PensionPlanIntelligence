@@ -42,6 +42,11 @@ DOC_URL_PATTERNS = [
     r"/documents/files/governance/",     # NCRS (myncretirement.gov)
     r"/DocumentDownload\.ashx",          # DotNetNuke/EasyDNNNews (TCRS Tennessee, etc.)
     r"/documents/byfilename/",           # URS (Utah): @Folder@Name@@application@pdf/
+    r"diligentoneplatform\.com/document/\d+",       # Diligent Community (FCERA, Fairfax)
+    r"onboardmeetings\.com/Meeting/.+/Agenda( |%20)Document",  # OnBoard (SBCERS)
+    r"efiles\.portlandoregon\.gov/record/\d+/file/document",   # Portland efiles (FPDR)
+    r"granicus\.com/(Agenda|Minutes)Viewer\.php",   # Granicus (SDCERA)
+    r"derp\.org/[a-z]+[-_]\d{4}(_minutes)?/?$",     # DERP: WordPress slug, 301s to the PDF
 ]
 
 # A document link must match at least one of these to be kept
@@ -103,6 +108,15 @@ DATE_PATTERNS = [
     # "Act 2026-286" reading as 2026-28.
     (r"(\d{4}[_\-]\d{2})(?![_\-]?\d)", ["%Y-%m"]),
     (r"\b([A-Za-z]{3,9}[ _\-]\d{4})\b", ["%B-%Y", "%b-%Y"]),
+    # Shapes added 2026-10-27, last so nothing that parsed before reads
+    # differently: SCERS AGENDA-20261021, INPRS BoardMinutes06262026, KCERA
+    # and Legistar 26-10-14 (tried only after m-d-y has failed), and
+    # agenda-march-10-2026. The digit lookarounds keep ids and cache-busters
+    # (lastModified=6392..., ?t=2026102711...) from reading as dates.
+    (r"(?<!\d)(20\d{2}[01]\d[0-3]\d)(?!\d)", ["%Y%m%d"]),
+    (r"(?<!\d)([01]\d[0-3]\d20\d{2})(?!\d)", ["%m%d%Y"]),
+    (r"(?<!\d)(\d{2}-\d{2}-\d{2})(?!\d)", ["%y-%m-%d"]),
+    (r"\b([A-Za-z]{3,9}[_\-]\d{1,2}[_\-]\d{4})\b", ["%B-%d-%Y", "%b-%d-%Y"]),
 ]
 
 
@@ -219,6 +233,19 @@ def fetch_page(plan: dict, url: str = None) -> BeautifulSoup | None:
     target = url or plan["materials_url"]
     materials_type = plan.get("materials_type", "html_links")
 
+    # A content API that returns the page's HTML inside a JSON field
+    # (NYCPPF: www.nyc.gov builds the page in the browser from apps.nyc.gov,
+    # and Akamai turns headless Chromium away from www.nyc.gov).
+    if plan.get("json_html_field"):
+        try:
+            resp = requests.get(target, headers=HEADERS, timeout=30,
+                                verify=_verify_tls(target))
+            resp.raise_for_status()
+            return BeautifulSoup(json.loads(resp.text)[plan["json_html_field"]], "lxml")
+        except Exception as e:
+            console.print(f"  [red]content API failed: {e}[/red]")
+            return None
+
     if materials_type == "playwright":
         wait_sel = plan.get("playwright_wait_selector")
         return fetch_page_playwright(target, wait_selector=wait_sel)
@@ -257,6 +284,7 @@ def is_doc_url(url: str, link_text: str) -> bool:
 _GENERIC_LAST_SEGMENTS = {
     "open", "download", "view", "file", "default", "page", "show",
     "documentdownload", "getdocument", "documents",
+    "document", "agenda document",   # Portland efiles .../file/document; OnBoard
 }
 
 # ASP.NET / PHP / JSP / CGI handler extensions. Treated as not-a-document
@@ -303,26 +331,37 @@ def make_filename(url: str, link_text: str) -> str:
     # 2) Pick the best slug source. Order: meaningful basename → parent
     # segment when basename is unhelpful → link_text → URL hash.
     parts = [p for p in parsed.path.split("/") if p]
-    last_stem = Path(name).stem.lower() if name else ""
+    last_stem = unquote(Path(name).stem).lower() if name else ""
     basename_unhelpful = (
         ext in _HANDLER_EXTENSIONS
         or last_stem in _GENERIC_LAST_SEGMENTS
         or not last_stem
     )
 
+    # Parent segments nearest first, generic ones skipped (stripping any
+    # extension): Portland's /record/18127533/file/document is named by its
+    # record number, not by "file".
+    parents = [Path(p).stem for p in reversed(parts[:-1])
+               if unquote(Path(p).stem).lower() not in _GENERIC_LAST_SEGMENTS]
+    from_link_text = False
     if not basename_unhelpful:
         slug_source = Path(name).stem
-    elif len(parts) >= 2:
-        # Strip any trailing extension on the parent segment too.
-        slug_source = Path(parts[-2]).stem
+    elif parents:
+        slug_source = parents[0]
     elif link_text and link_text.strip():
         slug_source = link_text.strip()
+        from_link_text = True
     else:
         slug_source = ""
 
     slug = re.sub(r"[^\w\-]", "-", slug_source)[:60].strip("-")
     if not slug:
         slug = hashlib.md5(url.encode()).hexdigest()[:12]
+    elif from_link_text:
+        # Link text is often just "Agenda" (Granicus), and download_document
+        # reuses a file already on disk under the same name, so two documents
+        # would share one file's text. The URL hash keeps them apart.
+        slug = f"{slug[:51]}-{hashlib.md5(url.encode()).hexdigest()[:8]}"
 
     # 3) Final extension: link_text wins if it mentions one, else preserve
     # a real document extension from the URL, else default to .pdf. We
@@ -476,12 +515,49 @@ def find_sub_pages(soup: BeautifulSoup, base_url: str, pattern: str,
     return sub_urls
 
 
+def _fill_year(value: str) -> str:
+    return value.replace("{year}", str(datetime.now().year))
+
+
+def _link_base(plan: dict, soup: BeautifulSoup, page_url: str) -> str:
+    """The URL a page's relative links resolve against.
+
+    ``link_base_url`` names it outright (NYCPPF: the links come out of an
+    apps.nyc.gov API but are paths on www.nyc.gov). ``honour_base_href`` obeys
+    the page's own <base href> (Sonoma: every meeting link is a bare slug
+    under the site root, which resolved against the calendar path 404s).
+    Opt-in, so no plan whose stored URLs came from page-relative joins
+    starts producing different URLs for the same documents.
+    """
+    if plan.get("link_base_url"):
+        return plan["link_base_url"]
+    if plan.get("honour_base_href"):
+        tag = soup.find("base", href=True)
+        if tag:
+            return urljoin(page_url, tag["href"])
+    return page_url
+
+
 def discover_document_links(plan: dict) -> list[dict]:
     """
     Fetch the plan's materials page and return a list of document dicts.
     Handles static HTML, JS-rendered, and two-level crawl patterns.
     Plans with investment_only=False skip the investment filter (default True).
+
+    ``{year}`` in materials_url, listing_pages, extra_pages or
+    sub_page_pattern is the current year, for sites that file each year's
+    meetings in their own folder (VPIC, SCERA, NYCPPF): no January edit.
+    ``listing_pages`` are crawled exactly like materials_url, sub-pages and
+    all (SCERA keeps board and investment-committee calendars apart).
     """
+    plan = dict(plan)
+    for key in ("materials_url", "sub_page_pattern"):
+        if plan.get(key):
+            plan[key] = _fill_year(plan[key])
+    for key in ("listing_pages", "extra_pages"):
+        if plan.get(key):
+            plan[key] = [_fill_year(u) for u in plan[key]]
+
     materials_url = plan["materials_url"]
     investment_only = plan.get("investment_only", True)
     keep_all = plan.get("keep_all_documents", False)
@@ -491,35 +567,47 @@ def discover_document_links(plan: dict) -> list[dict]:
     if soup is None:
         return []
 
-    found = extract_doc_links(soup, materials_url, investment_only=investment_only,
-                              keep_all_documents=keep_all)
+    found = []
+    followed = set()
+    listings = [(materials_url, soup)] + [
+        (u, fetch_page(plan, url=u)) for u in plan.get("listing_pages", [])]
+    for page_url, page in listings:
+        if page is None:
+            continue
+        base = _link_base(plan, page, page_url)
+        found.extend(extract_doc_links(page, base, investment_only=investment_only,
+                                       keep_all_documents=keep_all))
 
-    # Pages that build their document links in the browser (see
-    # extract_embedded_doc_urls). Opt-in: anchor scraping sees nothing here.
-    if plan.get("scan_embedded_urls"):
-        found.extend(extract_embedded_doc_urls(soup, investment_only=investment_only))
+        # Pages that build their document links in the browser (see
+        # extract_embedded_doc_urls). Opt-in: anchor scraping sees nothing here.
+        if plan.get("scan_embedded_urls"):
+            found.extend(extract_embedded_doc_urls(page, investment_only=investment_only))
 
-    # Two-level crawl: follow sub-pages matching a URL pattern before extracting docs
-    sub_page_pattern = plan.get("sub_page_pattern")
-    if sub_page_pattern:
-        sub_pages = find_sub_pages(soup, materials_url, sub_page_pattern,
-                                   max_sub_pages=plan.get("max_sub_pages", 12),
-                                   skip_committee_filter=plan.get("sub_page_skip_committee_filter", False))
-        console.print(f"  Following [dim]{len(sub_pages)}[/dim] sub-pages...")
-        for sub_url in sub_pages:
-            sub_soup = fetch_page(plan, url=sub_url)
-            if sub_soup:
-                found.extend(extract_doc_links(sub_soup, sub_url,
-                                               investment_only=investment_only,
-                                               keep_all_documents=keep_all))
-            time.sleep(0.5)
+        # Two-level crawl: follow sub-pages matching a URL pattern before extracting docs
+        sub_page_pattern = plan.get("sub_page_pattern")
+        if sub_page_pattern:
+            sub_pages = [u for u in find_sub_pages(
+                page, base, sub_page_pattern,
+                max_sub_pages=plan.get("max_sub_pages", 12),
+                skip_committee_filter=plan.get("sub_page_skip_committee_filter", False))
+                if u not in followed]
+            followed.update(sub_pages)
+            console.print(f"  Following [dim]{len(sub_pages)}[/dim] sub-pages...")
+            for sub_url in sub_pages:
+                sub_soup = fetch_page(plan, url=sub_url)
+                if sub_soup:
+                    found.extend(extract_doc_links(sub_soup, _link_base(plan, sub_soup, sub_url),
+                                                   investment_only=investment_only,
+                                                   keep_all_documents=keep_all))
+                time.sleep(0.5)
 
     # Additional explicit extra_pages (e.g. LACERA Board of Investments)
     for sub_url in plan.get("extra_pages", []):
         sub_soup = fetch_page(plan, url=sub_url)
         if sub_soup:
             # extra_pages are already investment-scoped, skip filter
-            found.extend(extract_doc_links(sub_soup, sub_url, investment_only=False))
+            found.extend(extract_doc_links(sub_soup, _link_base(plan, sub_soup, sub_url),
+                                           investment_only=False))
 
     # Deduplicate, dropping anything the plan's exclude_url_pattern names
     # (PSPRS: one-page meeting notices published beside every agenda)
@@ -757,6 +845,7 @@ def run_fetcher(plan_ids: list[str] = None, max_docs_per_plan: int = 50):
                          if not (d.get("meeting_date") and d["meeting_date"] < MIN_DATE)]
             plan_dir = DOWNLOADS_DIR / plan_data["id"]
             new_count = 0
+            used_names = set()
 
             # The cap counts documents added this run, not links looked at:
             # sliced first, a plan with more current links than the cap would
@@ -772,7 +861,17 @@ def run_fetcher(plan_ids: list[str] = None, max_docs_per_plan: int = 50):
                 if document_pruned(session, url):
                     continue
 
-                local_path, size = download_document(url, plan_dir, doc_info["filename"])
+                # download_document reuses a file already on disk under the
+                # same name. Every URL reaching here is not yet stored, so a
+                # name already taken (this run, or on disk) is a different
+                # document: BCERS files every month's agenda as Open-Agenda.pdf.
+                filename = doc_info["filename"]
+                if filename in used_names or (plan_dir / filename).exists():
+                    stem, dot, ext = filename.rpartition(".")
+                    tag = hashlib.md5(url.encode()).hexdigest()[:8]
+                    filename = f"{stem}-{tag}.{ext}" if dot else f"{filename}-{tag}"
+                used_names.add(filename)
+                local_path, size = download_document(url, plan_dir, filename)
                 now = utcnow()
 
                 doc = Document(

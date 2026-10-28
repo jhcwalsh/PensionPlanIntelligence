@@ -204,3 +204,30 @@ def test_cap_counts_new_documents_not_links_already_stored(tmp_db, tmp_path, mon
     fetcher.run_fetcher(max_docs_per_plan=2)
 
     assert downloaded == [f"https://x/{i}.pdf" for i in range(4)]
+
+
+def test_two_documents_with_one_filename_get_separate_files(tmp_db, tmp_path, monkeypatch):
+    """download_document hands back a file already on disk under the same name,
+    so BCERS's /uploads/2026/04/Open-Agenda.pdf and /uploads/2026/05/Open-Agenda.pdf
+    would both be stored with the April file's bytes."""
+    names = []
+
+    def fake_download(url, d, f):
+        names.append(f)
+        pdf = tmp_path / f
+        pdf.write_bytes(b"%PDF-1.4 " + url.encode())
+        return pdf, pdf.stat().st_size
+
+    monkeypatch.setattr(fetcher, "DOWNLOADS_DIR", tmp_path / "downloads")
+    monkeypatch.setattr(pdf_store, "store_document", lambda *a, **k: None)
+    monkeypatch.setattr(fetcher, "download_document", fake_download)
+    monkeypatch.setattr(fetcher, "discover_document_links", lambda p: [
+        {"url": f"https://x/uploads/2026/0{m}/Open-Agenda.pdf", "filename": "Open-Agenda.pdf",
+         "doc_type": "agenda", "meeting_date": None} for m in (4, 5)])
+    monkeypatch.setattr(fetcher, "load_plans", lambda: [
+        {"id": "p1", "abbreviation": "P1", "name": "Plan One"}])
+
+    fetcher.run_fetcher()
+
+    assert names[0] == "Open-Agenda.pdf"
+    assert len(set(names)) == 2 and names[1].startswith("Open-Agenda-")
