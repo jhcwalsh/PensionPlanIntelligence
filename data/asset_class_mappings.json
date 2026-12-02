@@ -159,6 +159,10 @@
     "canonical": "opportunistic_other",
     "confidence": "low"
   },
+  "Active Balance Sheet Management": {
+    "canonical": "unmapped",
+    "confidence": "high"
+  },
   "Active Core (Large Cap Domestic)": {
     "canonical": "public_equity_us",
     "confidence": "high"
@@ -580,6 +584,10 @@
     "confidence": "high"
   },
   "Alternatives/Private Markets": {
+    "canonical": "opportunistic_other",
+    "confidence": "medium"
+  },
+  "Alternatives/Risk Diversifying Assets": {
     "canonical": "opportunistic_other",
     "confidence": "medium"
   },
@@ -1051,6 +1059,10 @@
     "canonical": "cash_short_term",
     "confidence": "high"
   },
+  "Cash Flow Match / Fixed Income": {
+    "canonical": "fixed_income_core",
+    "confidence": "medium"
+  },
   "Cash Flow Matched": {
     "canonical": "fixed_income_core",
     "confidence": "medium"
@@ -1075,6 +1087,10 @@
     "canonical": "unmapped",
     "confidence": "medium"
   },
+  "Cash Overlay / Total Fund": {
+    "canonical": "cash_short_term",
+    "confidence": "medium"
+  },
   "Cash Overlay/Equity": {
     "canonical": "cash_short_term",
     "confidence": "medium"
@@ -1082,6 +1098,10 @@
   "Cash Transfer": {
     "canonical": "cash_short_term",
     "confidence": "medium"
+  },
+  "Cash and Cash Equivalent": {
+    "canonical": "cash_short_term",
+    "confidence": "high"
   },
   "Cash and Cash Equivalents": {
     "canonical": "cash_short_term",
@@ -1183,6 +1203,10 @@
     "canonical": "cash_short_term",
     "confidence": "medium"
   },
+  "Cash/Overlay Services": {
+    "canonical": "cash_short_term",
+    "confidence": "high"
+  },
   "Cash/Short Term": {
     "canonical": "cash_short_term",
     "confidence": "high"
@@ -1247,6 +1271,10 @@
     "canonical": "opportunistic_other",
     "confidence": "medium"
   },
+  "Climate Solutions/Private Markets": {
+    "canonical": "private_equity",
+    "confidence": "medium"
+  },
   "Closed Diamond State Port Corporation": {
     "canonical": "unmapped",
     "confidence": "high"
@@ -1305,6 +1333,14 @@
   },
   "Combined Investment Fund (Total Fund)": {
     "canonical": "total",
+    "confidence": "high"
+  },
+  "Combined Private Investments": {
+    "canonical": "private_equity",
+    "confidence": "medium"
+  },
+  "Combined Public Fixed Income": {
+    "canonical": "fixed_income_core",
     "confidence": "high"
   },
   "Commercial Loan / In-State": {
@@ -1409,6 +1445,10 @@
   },
   "Communications Infrastructure / Private Equity": {
     "canonical": "real_assets_infrastructure",
+    "confidence": "medium"
+  },
+  "Community Development": {
+    "canonical": "unmapped",
     "confidence": "medium"
   },
   "Consultant Search": {
@@ -1523,6 +1563,10 @@
     "canonical": "total",
     "confidence": "medium"
   },
+  "Core Growth Equity": {
+    "canonical": "public_equity_us",
+    "confidence": "medium"
+  },
   "Core Infrastructure": {
     "canonical": "real_assets_infrastructure",
     "confidence": "high"
@@ -1607,6 +1651,10 @@
     "canonical": "fixed_income_core",
     "confidence": "high"
   },
+  "Corporate Bonds (Rate Sensitive)": {
+    "canonical": "fixed_income_core",
+    "confidence": "high"
+  },
   "Corporate Debt Instruments": {
     "canonical": "fixed_income_core",
     "confidence": "high"
@@ -1658,6 +1706,10 @@
   "Credit": {
     "canonical": "fixed_income_credit",
     "confidence": "medium"
+  },
+  "Credit (Total)": {
+    "canonical": "fixed_income_credit",
+    "confidence": "high"
   },
   "Credit / Bonds Plus": {
     "canonical": "fixed_income_credit",
@@ -1718,6 +1770,10 @@
   "Credit/Alternative": {
     "canonical": "opportunistic_other",
     "confidence": "low"
+  },
+  "Credit/Alternatives": {
+    "canonical": "private_credit",
+    "confidence": "medium"
   },
   "Credit/Debt Strategies": {
     "canonical": "fixed_income_credit",
@@ -1859,6 +1915,10 @@
     "canonical": "unmapped",
     "confidence": "high"
   },
+  "DC Plan Fund Lineup": {
+    "canonical": "unmapped",
+    "confidence": "high"
+  },
   "DC Small/Mid Cap Equity Fund": {
     "canonical": "public_equity_us",
     "confidence": "high"
@@ -1931,6 +1991,10 @@
     "canonical": "private_credit",
     "confidence": "low"
   },
+  "Debt/Fixed Income": {
+    "canonical": "fixed_income_core",
+    "confidence": "high"
+  },
   "Debt/Leverage": {
     "canonical": "private_credit",
     "confidence": "low"
@@ -1964,6 +2028,18 @@
     "confidence": "medium"
   },
   "Defensive Fixed Income": {
+    "canonical": "fixed_income_core",
+    "confidence": "high"
+  },
+  "Defensive Fixed Income - Core": {
+    "canonical": "fixed_income_core",
+    "confidence": "high"
+  },
+  "Defensive Fixed Income - Core Securitized": {
+    "canonical": "fixed_income_core",
+    "confidence": "high"
+  },
+  "Defensive Fixed Income - Long Treasury": {
     "canonical": "fixed_income_core",
     "confidence": "high"
   },
@@ -2195,6 +2271,10 @@
     "canonical": "unmapped",
     "confidence": "high"
   },
+  "Defined Contribution/CAP Plans": {
+    "canonical": "unmapped",
+    "confidence": "high"
+  },
   "Defined Contribution/DROP": {
     "canonical": "total",
     "confidence": "high"
@@ -2216,6 +2296,10 @@
     "confidence": "high"
   },
   "Defined Contribution/Multi-Asset": {
+    "canonical": "unmapped",
+    "confidence": "high"
+  },
+  "Defined Contribution/ORP": {
     "canonical": "unmapped",
     "confidence": "high"
   },
@@ -2367,6 +2451,10 @@
     "canonical": "fixed_income_credit",
     "confidence": "high"
   },
+  "Distressed Real Estate": {
+    "canonical": "real_estate",
+    "confidence": "high"
+  },
   "Diverse Managers": {
     "canonical": "unmapped",
     "confidence": "high"
@@ -2467,6 +2555,10 @@
     "canonical": "unmapped",
     "confidence": "high"
   },
+  "Domestic & Global Equity": {
+    "canonical": "public_equity_global",
+    "confidence": "medium"
+  },
   "Domestic Bank Loans": {
     "canonical": "private_credit",
     "confidence": "medium"
@@ -2484,6 +2576,14 @@
     "confidence": "high"
   },
   "Domestic Equities - Small Cap Growth": {
+    "canonical": "public_equity_us",
+    "confidence": "high"
+  },
+  "Domestic Equities - Small Cap Value": {
+    "canonical": "public_equity_us",
+    "confidence": "high"
+  },
+  "Domestic Equities - Small-Mid Cap": {
     "canonical": "public_equity_us",
     "confidence": "high"
   },
@@ -2607,6 +2707,10 @@
     "canonical": "public_equity_us",
     "confidence": "high"
   },
+  "Domestic Equity - Small/Mid Value": {
+    "canonical": "public_equity_us",
+    "confidence": "high"
+  },
   "Domestic Equity / Covered Call Overlay": {
     "canonical": "public_equity_us",
     "confidence": "medium"
@@ -2720,6 +2824,10 @@
     "confidence": "high"
   },
   "Domestic Small Cap Growth Equity": {
+    "canonical": "public_equity_us",
+    "confidence": "high"
+  },
+  "Domestic Small Cap Value": {
     "canonical": "public_equity_us",
     "confidence": "high"
   },
@@ -3091,6 +3199,10 @@
     "canonical": "total",
     "confidence": "medium"
   },
+  "Emerging Markets Equity / Domestic Equity": {
+    "canonical": "public_equity_global",
+    "confidence": "medium"
+  },
   "Emerging Markets Equity / International Equities": {
     "canonical": "public_equity_non_us",
     "confidence": "high"
@@ -3098,6 +3210,10 @@
   "Emerging Markets Equity / International Equity": {
     "canonical": "public_equity_non_us",
     "confidence": "high"
+  },
+  "Emerging Markets Equity / Passive US Equity": {
+    "canonical": "public_equity_global",
+    "confidence": "medium"
   },
   "Emerging Markets Equity / Timber": {
     "canonical": "total",
@@ -3251,6 +3367,10 @@
     "canonical": "total",
     "confidence": "high"
   },
+  "Equities/Alternative Return Strategy": {
+    "canonical": "hedge_funds_absolute_return",
+    "confidence": "medium"
+  },
   "Equity": {
     "canonical": "public_equity_global",
     "confidence": "medium"
@@ -3265,6 +3385,10 @@
   },
   "Equity (Public and Private)": {
     "canonical": "total",
+    "confidence": "medium"
+  },
+  "Equity (includes Portable Alpha)": {
+    "canonical": "hedge_funds_absolute_return",
     "confidence": "medium"
   },
   "Equity (includes Portable Alpha) — DB Plans / RHBT / WEF / BCDA / State Parks / Municipal Model A Strategic": {
@@ -3575,6 +3699,10 @@
     "canonical": "fixed_income_core",
     "confidence": "medium"
   },
+  "Fixed Income (Liquidity Portfolio)": {
+    "canonical": "fixed_income_core",
+    "confidence": "high"
+  },
   "Fixed Income (Long-Term Care Fund)": {
     "canonical": "fixed_income_core",
     "confidence": "medium"
@@ -3617,6 +3745,10 @@
   },
   "Fixed Income - Bank Loans": {
     "canonical": "fixed_income_credit",
+    "confidence": "high"
+  },
+  "Fixed Income - Cash": {
+    "canonical": "cash_short_term",
     "confidence": "high"
   },
   "Fixed Income - Core": {
@@ -3767,6 +3899,10 @@
     "canonical": "hedge_funds_absolute_return",
     "confidence": "medium"
   },
+  "Fixed Income / Benefit Obligations": {
+    "canonical": "fixed_income_core",
+    "confidence": "medium"
+  },
   "Fixed Income / Capital Financing": {
     "canonical": "unmapped",
     "confidence": "medium"
@@ -3828,6 +3964,10 @@
     "confidence": "low"
   },
   "Fixed Income / Liquidity": {
+    "canonical": "fixed_income_core",
+    "confidence": "high"
+  },
+  "Fixed Income / Liquidity Portfolio": {
     "canonical": "fixed_income_core",
     "confidence": "high"
   },
@@ -4095,6 +4235,10 @@
     "canonical": "total",
     "confidence": "medium"
   },
+  "Fixed Income/Opportunistic": {
+    "canonical": "opportunistic_other",
+    "confidence": "medium"
+  },
   "Fixed Income/Opportunistic/Multifactor Equity": {
     "canonical": "opportunistic_other",
     "confidence": "medium"
@@ -4203,6 +4347,10 @@
     "canonical": "unmapped",
     "confidence": "high"
   },
+  "General Consulting Services": {
+    "canonical": "unmapped",
+    "confidence": "high"
+  },
   "General Consulting/Alternatives": {
     "canonical": "unmapped",
     "confidence": "high"
@@ -4270,6 +4418,10 @@
   "Glide-Path Pool": {
     "canonical": "total",
     "confidence": "medium"
+  },
+  "Global & International / Domestic Equity": {
+    "canonical": "public_equity_global",
+    "confidence": "high"
   },
   "Global & International Equity": {
     "canonical": "public_equity_global",
@@ -4532,6 +4684,10 @@
     "confidence": "high"
   },
   "Global Healthcare Equity": {
+    "canonical": "public_equity_global",
+    "confidence": "high"
+  },
+  "Global High Conviction Equity": {
     "canonical": "public_equity_global",
     "confidence": "high"
   },
@@ -4852,6 +5008,10 @@
     "confidence": "medium"
   },
   "Growth/Equity": {
+    "canonical": "public_equity_global",
+    "confidence": "medium"
+  },
+  "Growth/Equity (Total)": {
     "canonical": "public_equity_global",
     "confidence": "medium"
   },
@@ -5307,6 +5467,10 @@
     "canonical": "fixed_income_credit",
     "confidence": "high"
   },
+  "High Yield Bonds & Bank Loans (Credit)": {
+    "canonical": "fixed_income_credit",
+    "confidence": "high"
+  },
   "High Yield Bonds (Active)": {
     "canonical": "fixed_income_credit",
     "confidence": "high"
@@ -5591,6 +5755,10 @@
     "canonical": "real_assets_infrastructure",
     "confidence": "medium"
   },
+  "Inflation Hedging / Real Assets": {
+    "canonical": "real_assets_infrastructure",
+    "confidence": "high"
+  },
   "Inflation Hedging/Real Assets": {
     "canonical": "real_assets_infrastructure",
     "confidence": "high"
@@ -5624,6 +5792,10 @@
     "confidence": "high"
   },
   "Inflation-Linked Bonds": {
+    "canonical": "fixed_income_core",
+    "confidence": "high"
+  },
+  "Inflation-Linked Bonds (Rate Sensitive)": {
     "canonical": "fixed_income_core",
     "confidence": "high"
   },
@@ -5670,6 +5842,10 @@
   "Infrastructure - Neuberger Berman Sonoran (Tranche D)": {
     "canonical": "real_assets_infrastructure",
     "confidence": "high"
+  },
+  "Infrastructure / Cybersecurity": {
+    "canonical": "real_assets_infrastructure",
+    "confidence": "medium"
   },
   "Infrastructure / Other Assets": {
     "canonical": "real_assets_infrastructure",
@@ -5884,6 +6060,10 @@
     "confidence": "high"
   },
   "International Equities - Developed": {
+    "canonical": "public_equity_non_us",
+    "confidence": "high"
+  },
+  "International Equities - Developed Markets Large Cap": {
     "canonical": "public_equity_non_us",
     "confidence": "high"
   },
@@ -6195,11 +6375,23 @@
     "canonical": "public_equity_non_us",
     "confidence": "high"
   },
+  "International Small-Cap Growth Equity": {
+    "canonical": "public_equity_non_us",
+    "confidence": "high"
+  },
   "International Stock Fund": {
     "canonical": "public_equity_non_us",
     "confidence": "high"
   },
   "International Stocks": {
+    "canonical": "public_equity_non_us",
+    "confidence": "high"
+  },
+  "International Value": {
+    "canonical": "public_equity_non_us",
+    "confidence": "high"
+  },
+  "International Value Equity": {
     "canonical": "public_equity_non_us",
     "confidence": "high"
   },
@@ -6387,6 +6579,10 @@
     "canonical": "public_equity_us",
     "confidence": "medium"
   },
+  "Japan Strategy / Multi-Asset": {
+    "canonical": "public_equity_non_us",
+    "confidence": "medium"
+  },
   "Judiciary": {
     "canonical": "unmapped",
     "confidence": "high"
@@ -6555,6 +6751,10 @@
     "canonical": "public_equity_us",
     "confidence": "high"
   },
+  "Large Capitalization Domestic Equity": {
+    "canonical": "public_equity_us",
+    "confidence": "high"
+  },
   "Large Company Growth": {
     "canonical": "public_equity_us",
     "confidence": "high"
@@ -6600,6 +6800,14 @@
     "confidence": "high"
   },
   "Legal Services": {
+    "canonical": "unmapped",
+    "confidence": "high"
+  },
+  "Legal Services - Investment": {
+    "canonical": "unmapped",
+    "confidence": "high"
+  },
+  "Legal Services for Investments": {
     "canonical": "unmapped",
     "confidence": "high"
   },
@@ -6743,6 +6951,10 @@
     "canonical": "cash_short_term",
     "confidence": "high"
   },
+  "Liquidity/Cash Management": {
+    "canonical": "cash_short_term",
+    "confidence": "high"
+  },
   "Liquidity/Fixed Income": {
     "canonical": "fixed_income_core",
     "confidence": "medium"
@@ -6756,6 +6968,10 @@
     "confidence": "low"
   },
   "Liquidity/Short Duration": {
+    "canonical": "cash_short_term",
+    "confidence": "high"
+  },
+  "Liquidity/Short-Term Fixed Income": {
     "canonical": "cash_short_term",
     "confidence": "high"
   },
@@ -6778,6 +6994,10 @@
   "Long Duration": {
     "canonical": "fixed_income_core",
     "confidence": "medium"
+  },
+  "Long Duration Credit / Fixed Income": {
+    "canonical": "fixed_income_credit",
+    "confidence": "high"
   },
   "Long Duration Credit / Liability Hedge": {
     "canonical": "fixed_income_credit",
@@ -6815,6 +7035,10 @@
     "canonical": "fixed_income_core",
     "confidence": "high"
   },
+  "Long-Term Government Bonds (Rate Sensitive)": {
+    "canonical": "fixed_income_core",
+    "confidence": "high"
+  },
   "Long-Term Services and Supports": {
     "canonical": "unmapped",
     "confidence": "high"
@@ -6849,6 +7073,10 @@
   },
   "Low Beta": {
     "canonical": "public_equity_us",
+    "confidence": "medium"
+  },
+  "Low Beta (Total)": {
+    "canonical": "hedge_funds_absolute_return",
     "confidence": "medium"
   },
   "Low Liquidity Enhanced Return": {
@@ -7240,6 +7468,10 @@
     "confidence": "medium"
   },
   "Multi-Asset / Emerging Managers Program": {
+    "canonical": "total",
+    "confidence": "medium"
+  },
+  "Multi-Asset / Endowment": {
     "canonical": "total",
     "confidence": "medium"
   },
@@ -7819,6 +8051,10 @@
     "canonical": "real_assets_infrastructure",
     "confidence": "high"
   },
+  "Natural Resources & Infrastructure (Real Assets)": {
+    "canonical": "real_assets_infrastructure",
+    "confidence": "high"
+  },
   "Natural Resources (Timber/Agriculture)": {
     "canonical": "real_assets_infrastructure",
     "confidence": "medium"
@@ -8351,6 +8587,10 @@
     "canonical": "hedge_funds_absolute_return",
     "confidence": "medium"
   },
+  "Opportunistic/Absolute Return Strategies": {
+    "canonical": "hedge_funds_absolute_return",
+    "confidence": "high"
+  },
   "Opportunistic/Absolute Return Strategy": {
     "canonical": "hedge_funds_absolute_return",
     "confidence": "medium"
@@ -8428,6 +8668,10 @@
     "confidence": "high"
   },
   "Other (Pension Administration Consulting)": {
+    "canonical": "unmapped",
+    "confidence": "high"
+  },
+  "Other (Total)": {
     "canonical": "unmapped",
     "confidence": "high"
   },
@@ -8719,6 +8963,10 @@
     "canonical": "public_equity_us",
     "confidence": "high"
   },
+  "Passive US Equity": {
+    "canonical": "public_equity_us",
+    "confidence": "high"
+  },
   "Passport Fund": {
     "canonical": "unmapped",
     "confidence": "low"
@@ -8811,6 +9059,10 @@
     "canonical": "hedge_funds_absolute_return",
     "confidence": "medium"
   },
+  "Portfolio Completion Strategies - Hedge Fund": {
+    "canonical": "hedge_funds_absolute_return",
+    "confidence": "high"
+  },
   "Portfolio Completion Strategies / Hedge Funds": {
     "canonical": "hedge_funds_absolute_return",
     "confidence": "high"
@@ -8818,6 +9070,10 @@
   "Portfolio Completion Strategies / Other Credit Opportunities": {
     "canonical": "private_credit",
     "confidence": "medium"
+  },
+  "Portfolio Management Technology": {
+    "canonical": "unmapped",
+    "confidence": "high"
   },
   "Portfolio Monitoring": {
     "canonical": "unmapped",
@@ -8890,6 +9146,10 @@
   "Private Credit (Consulting)": {
     "canonical": "private_credit",
     "confidence": "medium"
+  },
+  "Private Credit (Credit)": {
+    "canonical": "private_credit",
+    "confidence": "high"
   },
   "Private Credit (Interim)": {
     "canonical": "private_credit",
@@ -9075,6 +9335,10 @@
     "canonical": "opportunistic_other",
     "confidence": "medium"
   },
+  "Private Credit/BDC": {
+    "canonical": "private_credit",
+    "confidence": "high"
+  },
   "Private Credit/Debt": {
     "canonical": "private_credit",
     "confidence": "high"
@@ -9175,6 +9439,10 @@
     "canonical": "real_estate",
     "confidence": "high"
   },
+  "Private Energy": {
+    "canonical": "real_assets_infrastructure",
+    "confidence": "medium"
+  },
   "Private Equities": {
     "canonical": "private_equity",
     "confidence": "high"
@@ -9200,6 +9468,10 @@
     "confidence": "high"
   },
   "Private Equity (Fund of Funds)": {
+    "canonical": "private_equity",
+    "confidence": "high"
+  },
+  "Private Equity (Growth/Equity)": {
     "canonical": "private_equity",
     "confidence": "high"
   },
@@ -9403,6 +9675,10 @@
     "canonical": "private_equity",
     "confidence": "high"
   },
+  "Private Equity - Mega Cap Buyout": {
+    "canonical": "private_equity",
+    "confidence": "high"
+  },
   "Private Equity - Mid Buyout": {
     "canonical": "private_equity",
     "confidence": "high"
@@ -9423,11 +9699,19 @@
     "canonical": "private_equity",
     "confidence": "high"
   },
+  "Private Equity - Opportunistic/Credit": {
+    "canonical": "private_equity",
+    "confidence": "high"
+  },
   "Private Equity - Renewable Energy": {
     "canonical": "real_assets_infrastructure",
     "confidence": "medium"
   },
   "Private Equity - Secondaries": {
+    "canonical": "private_equity",
+    "confidence": "high"
+  },
+  "Private Equity - Secondary": {
     "canonical": "private_equity",
     "confidence": "high"
   },
@@ -9710,6 +9994,10 @@
   "Private Equity and Infrastructure": {
     "canonical": "opportunistic_other",
     "confidence": "low"
+  },
+  "Private Equity and Private Credit": {
+    "canonical": "private_equity",
+    "confidence": "medium"
   },
   "Private Equity and Private Debt": {
     "canonical": "private_equity",
@@ -10131,6 +10419,10 @@
     "canonical": "opportunistic_other",
     "confidence": "medium"
   },
+  "Private Markets (Private Equity, Private Credit, Real Estate, Real Assets)": {
+    "canonical": "opportunistic_other",
+    "confidence": "medium"
+  },
   "Private Markets (Private Equity, Private Real Estate, Private Infrastructure, Private Credit)": {
     "canonical": "opportunistic_other",
     "confidence": "medium"
@@ -10332,6 +10624,10 @@
     "confidence": "high"
   },
   "Private Real Assets - Natural Resources": {
+    "canonical": "real_assets_infrastructure",
+    "confidence": "high"
+  },
+  "Private Real Assets / Energy Infrastructure": {
     "canonical": "real_assets_infrastructure",
     "confidence": "high"
   },
@@ -10547,6 +10843,10 @@
     "canonical": "public_equity_us",
     "confidence": "medium"
   },
+  "Public Equity (Growth/Equity)": {
+    "canonical": "public_equity_us",
+    "confidence": "medium"
+  },
   "Public Equity (Index)": {
     "canonical": "public_equity_global",
     "confidence": "medium"
@@ -10591,6 +10891,10 @@
     "canonical": "public_equity_global",
     "confidence": "high"
   },
+  "Public Equity - Index Fund": {
+    "canonical": "public_equity_us",
+    "confidence": "high"
+  },
   "Public Equity - International": {
     "canonical": "public_equity_non_us",
     "confidence": "high"
@@ -10600,6 +10904,10 @@
     "confidence": "high"
   },
   "Public Equity - Small Cap": {
+    "canonical": "public_equity_us",
+    "confidence": "high"
+  },
+  "Public Equity - US": {
     "canonical": "public_equity_us",
     "confidence": "high"
   },
@@ -10911,6 +11219,10 @@
     "canonical": "fixed_income_core",
     "confidence": "medium"
   },
+  "Rate Sensitive (Total)": {
+    "canonical": "unmapped",
+    "confidence": "high"
+  },
   "Rates": {
     "canonical": "fixed_income_core",
     "confidence": "medium"
@@ -11151,6 +11463,10 @@
     "canonical": "real_assets_infrastructure",
     "confidence": "high"
   },
+  "Real Assets/Energy": {
+    "canonical": "real_assets_infrastructure",
+    "confidence": "high"
+  },
   "Real Assets/Energy Infrastructure": {
     "canonical": "real_assets_infrastructure",
     "confidence": "high"
@@ -11163,9 +11479,17 @@
     "canonical": "real_assets_infrastructure",
     "confidence": "high"
   },
+  "Real Assets/Midstream Energy": {
+    "canonical": "real_assets_infrastructure",
+    "confidence": "high"
+  },
   "Real Assets/Multi-Asset": {
     "canonical": "opportunistic_other",
     "confidence": "medium"
+  },
+  "Real Assets/Natural Resources": {
+    "canonical": "real_assets_infrastructure",
+    "confidence": "high"
   },
   "Real Assets/Real Estate": {
     "canonical": "real_estate",
@@ -11197,6 +11521,10 @@
   },
   "Real Estate (Consulting)": {
     "canonical": "unmapped",
+    "confidence": "high"
+  },
+  "Real Estate (Core-Plus)": {
+    "canonical": "real_estate",
     "confidence": "high"
   },
   "Real Estate (Corporate Office)": {
@@ -11263,6 +11591,10 @@
     "canonical": "real_estate",
     "confidence": "high"
   },
+  "Real Estate (Real Assets)": {
+    "canonical": "real_estate",
+    "confidence": "high"
+  },
   "Real Estate (TFIP)": {
     "canonical": "real_estate",
     "confidence": "high"
@@ -11308,6 +11640,10 @@
     "confidence": "high"
   },
   "Real Estate - Idaho Commercial Mortgages": {
+    "canonical": "real_estate",
+    "confidence": "high"
+  },
+  "Real Estate - Income & Growth": {
     "canonical": "real_estate",
     "confidence": "high"
   },
@@ -11376,6 +11712,10 @@
     "confidence": "high"
   },
   "Real Estate - Value Added": {
+    "canonical": "real_estate",
+    "confidence": "high"
+  },
+  "Real Estate - Value-Add": {
     "canonical": "real_estate",
     "confidence": "high"
   },
@@ -11618,6 +11958,10 @@
   "Real Estate — Workers' Comp Old Fund / CWPF / Uninsured Fund / Self-Insured Guaranty Pool / Self-Insured Security Pool Strategic": {
     "canonical": "real_estate",
     "confidence": "high"
+  },
+  "Real Estate, Debt, Income-focused": {
+    "canonical": "real_estate",
+    "confidence": "medium"
   },
   "Real Estate, Fixed Income, Public Equities": {
     "canonical": "total",
@@ -12111,7 +12455,15 @@
     "canonical": "unmapped",
     "confidence": "high"
   },
+  "Securities Litigation Monitoring": {
+    "canonical": "unmapped",
+    "confidence": "high"
+  },
   "Securitized Bonds": {
+    "canonical": "fixed_income_core",
+    "confidence": "medium"
+  },
+  "Securitized Bonds (Rate Sensitive)": {
     "canonical": "fixed_income_core",
     "confidence": "medium"
   },
@@ -12215,6 +12567,10 @@
     "canonical": "cash_short_term",
     "confidence": "high"
   },
+  "Short Term Investments (Cash Equivalents)": {
+    "canonical": "cash_short_term",
+    "confidence": "high"
+  },
   "Short Term and Others": {
     "canonical": "cash_short_term",
     "confidence": "medium"
@@ -12304,6 +12660,10 @@
     "confidence": "medium"
   },
   "Short-term Gov/Credit": {
+    "canonical": "cash_short_term",
+    "confidence": "high"
+  },
+  "Short-term Government/Credit (Liquidity)": {
     "canonical": "cash_short_term",
     "confidence": "high"
   },
@@ -12424,6 +12784,10 @@
     "confidence": "high"
   },
   "Small-Mid Cap US Equity": {
+    "canonical": "public_equity_us",
+    "confidence": "high"
+  },
+  "Small-Mid Cap Value Equity": {
     "canonical": "public_equity_us",
     "confidence": "high"
   },
@@ -13070,6 +13434,10 @@
   "Target date funds": {
     "canonical": "unmapped",
     "confidence": "high"
+  },
+  "Target-Date Funds": {
+    "canonical": "total",
+    "confidence": "medium"
   },
   "Targeted Investments": {
     "canonical": "opportunistic_other",
@@ -14456,6 +14824,10 @@
     "confidence": "high"
   },
   "US Equity (Midcap)": {
+    "canonical": "public_equity_us",
+    "confidence": "high"
+  },
+  "US Equity (Passive)": {
     "canonical": "public_equity_us",
     "confidence": "high"
   },
