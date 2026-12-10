@@ -422,6 +422,7 @@ Started with NYSTRS, NYCERS, NYCPPF and FDNY. Spec:
 python -m scripts.build_plan_notes nystrs nycers            # dry run: counts and a price, nothing spent
 python -m scripts.build_plan_notes nystrs --refresh         # also fetch and extract first (free)
 python -m scripts.build_plan_notes nystrs --refresh --approve --budget 3
+python -m scripts.build_plan_notes nystrs --render --date 2026-12-09   # rebuild the PDF from the saved note, free
 ```
 
 - **Nothing is paid for without `--approve`**, and `--budget` (default $5) is a
@@ -435,6 +436,23 @@ python -m scripts.build_plan_notes nystrs --refresh --approve --budget 3
   (`yearnotes/checks.py`) and it is within 500 words. A note that is only too
   long after one retry has closing sentences cut by code; a note with an
   unsupported figure after one retry is refused.
+- The PDF is a designed one-to-two pager (`yearnotes/pdf.py`): key-figure tiles,
+  one-year return and commitments tables, sources in small print. A section with
+  nothing in it is left out with its heading; the note never says what is
+  missing. Refused drafts are kept in `plan_notes/rejected/` (git-ignored).
+- **An asset-class return is used only if its document prints it on its own
+  label's table row, and a benchmark only if it is on the index line directly
+  below** (`performance.printed_near_label`, `benchmark_printed`). Summaries had
+  filed an emerging-markets composite as non-US equity, the S&P 500's return as
+  US equity, and a fund's own three-year return as its benchmark. About a fifth
+  of city-fund rows fail the test and are dropped; `counts.unverified_rows` and
+  `unverified_benchmarks` in the dossier say how many. Total-fund rows are not
+  tested this way.
+- `yearnotes.trace.trace(body, texts)` finds each figure of a note in the source
+  text. Run it on a new plan's first note; code-computed sums and amounts
+  rounded from full dollars are the expected misses.
+- Performance views ("outperformed its benchmark") come from the summaries'
+  per-figure notes with their figures stripped, so they are cheap but thin.
 - **The number check proves a figure came from our data, not that the data is
   right.** The first run passed the check with three wrong figures, each an
   upstream mislabel, found only by reading the notes against the PDFs. Read a

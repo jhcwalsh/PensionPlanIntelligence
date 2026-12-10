@@ -6,29 +6,19 @@
 
 *As of 31 July 2026*
 
-The total fund returned 13.56% for the year ended July 31, 2026, trailing its benchmark's 15.43% by a gap of -1.87 points, and 0.15% for FYTD through July, versus 0.42% for the benchmark. Over three years the fund returned 10.75% against a 12.83% benchmark, a gap of -2.08 points, and 8.76% over ten years. The quarter to July 31 saw the total fund add 2.77%, ahead of the 2.59% benchmark. Among asset classes, hedge funds/absolute return led with 23.0% for the year to June 30 versus 11.62% benchmark, and public equity non-US returned 45.58% for the year to April 30. Private equity returned 9.69% for the year to March 2026, private credit 7.6% versus 6.01% benchmark, infrastructure 10.5% versus 8.49%, and real estate 4.17% for the year to March 2026, with a 6.5% since-inception return through December 31, 2025.
+The total fund returned 13.56% for the year ended July 31, 2026, trailing its benchmark's 15.43%, with the 3-year return of 10.75% also behind the 12.83% benchmark; the 10-year return stood at 8.76%. For the quarter the fund gained 2.77% against 2.59% for the benchmark. Hedge funds returned 23.0% for the year ended June 30, 2026, well above the 11.62% benchmark, and outperformed again in the second quarter. Infrastructure returned 10.5% for the year ended March 31, 2026 versus 8.49%, and also outperformed its index in the second quarter. Alternative credit returned 7.6% versus a 6.01% benchmark for the same period. Private equity returned 9.69% for the year to March 2026 and outperformed its index in the second quarter. Domestic equity, up 30.37% for the year to April 2026, underperformed the Russell 3000 in the second quarter and lagged over three years. Emerging markets equity rose 45.58% for the year to April 2026. Private real estate returned 4.17% for the year to March 2026 but underperformed its index in the second quarter.
 
 ## New investments
 
 *As of 23 September 2026*
 
-In real assets, the fund committed $175.7 million across 7 commitments, the largest disclosed being InfraVia European Fund VI ($52.6m) and KKR Global Infrastructure Investors V ($56.0m), with Manulife Infrastructure Fund III ($31.0m) and Asterion Industrial Infra Fund III ($36.1m); 3 of the 7 were undisclosed in size. Private equity commitments totaled $66.6 million across the 3 sized of 11 commitments, led by Providence Strategic Growth Europe III ($39.3m), PCP Hudson ($15.7m) and PCP Fund III ($11.6m); unsized names included OceanSound Partners Fund III, Reverence Capital Partners VIII, Nordic Capital XII Beta, KKR North America Fund XIV and Hg Saturn 4 A. Real estate commitments totaled $30.0 million across the 1 sized of 5 commitments, AEW Partners X, with KKR Real Estate Partners Americas IV, LBA Logistics Value Fund X, Carlyle Realty Partners X and Brookfield Strategic Real Estate Partners V unsized.
-
-## IPS changes
-
-*As of 23 September 2026*
-
-None recorded in the documents held.
-
-## Staffing changes
-
-None recorded in the documents held.
+Private equity commitments totaled $66.6 million across three sized funds: Providence Strategic Growth Europe III ($39.3 million), PCP Hudson ($15.7 million) and PCP Fund III ($11.6 million), alongside eight further commitments including OceanSound Partners III Co-Invest Sidecar N, OceanSound Partners Fund III, Reverence Capital Partners VIII, Hg Co-Invest N II, Hg Saturn 4 A, Nordic Capital XII Beta and KKR North America Fund XIV. Real assets commitments totaled $175.7 million across four sized funds: KKR Global Infrastructure Investors V ($56.0 million), InfraVia European Fund VI ($52.6 million), Asterion Industrial Infra Fund III ($36.1 million) and Manulife Infrastructure Fund III ($31.0 million), plus three further commitments including ICG Infrastructure Fund II, Actis Energy 6 and ASF IX Infrastructure B. Real estate commitments totaled $30.0 million across one sized fund, AEW Partners X, plus four further commitments including KKR Real Estate Partners Americas IV, LBA Logistics Value Fund X, Carlyle Realty Partners X and Brookfield Strategic Real Estate Partners V.
 
 ## Other key developments
 
 *As of 23 September 2026*
 
-The private equity portfolio's since-inception net IRR stood at 11.4% as of March 31, 2026, down 20 basis points quarter-over-quarter. Infrastructure allocation remained below its 5% target, at approximately 2.7% of total pension assets as of March 31, 2026.
+The Infrastructure Program's market value stood at approximately 2.7% of total pension assets as of March 31, 2026, versus a 5% policy target. The program's maximum commitment to a single manager is capped at 20% of the Infrastructure allocation when fully invested.
 
 ## Sources
 

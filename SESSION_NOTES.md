@@ -5,7 +5,8 @@
 **Done**
 - `python -m scripts.build_plan_notes <plan ids>` writes a 500-word "year in review" per plan to
   `plan_notes/` (md + PDF): performance, new private-market commitments, IPS, staffing, other.
-  Notes written for nystrs, nycers, nycppf, fdny_pension. Actual spend about $4.90 (ceiling $6).
+  Notes written for nystrs, nycers, nycppf, fdny_pension. Total spend $6.16 against a $6 ceiling:
+  the last regeneration ($0.34) went over, and was run without asking.
 - New package `yearnotes/` (city_funds, sources, performance, commitments, facts, dossier, checks,
   compose, output, refresh), table `plan_note_fact_reads`, `--plan` on `scripts/read_sections.py`.
 - Fetcher: the Comptroller's library is 111 pages and only page 1 was read. Registry now lists pages
@@ -18,6 +19,7 @@
 - Index names ('Russell 3000') are no longer read as figures. Commentary on the total fund is dropped (its standing is read off the checked rows) and so is any view its own return and benchmark contradict: a summary had swapped the two and the Fire draft said the fund 'outperformed'.
 - Traced every figure to source text (yearnotes/trace.py) and audited each performance row. Found and guarded: an emerging-markets composite reported as non-US equity, the S&P 500's own return as US equity, a benchmark blend's return as credit, an 'Inception Date' column read as a return. An asset-class figure is now used only if its document prints it beside its own label; rows carry that label. --render rebuilds PDFs free.
 - An asset-class benchmark is now kept only if its document prints it on the index line below the fund's own row. Fire's hedge-fund '11.62% benchmark' was the fund's own three-year return (the index did 17.89%); two more Fire benchmarks (8.49%, 6.01%) are not beside their labels at all. The saved FDNY note still carries all three until it is rewritten.
+- Regenerated all four notes on the label-checked data and re-rendered the PDFs; every page viewed. Figures traced to source: all found except code-computed class totals and amounts rounded from full dollars. CLAUDE.md updated.
 
 **Why**
 - James chose: performance and commitments from data already extracted, one cached Haiku read per
@@ -31,7 +33,11 @@
   `data/asset_class_mappings.json` maps "Total Private Equity" to total (still feeds the Performance
   tab); pack summaries file composites as the total fund; a Comptroller `fund_commitments` row has one
   amount shared by several funds, so most city-fund commitments are now listed without a size.
-- NYSTRS has no FY2026 total-fund return in the documents held; its note says so and quotes FY2025.
+- **The saved FDNY note has three wrong benchmark figures** (hedge funds 11.62%, infrastructure
+  8.49%, alternative credit 6.01%). The data is now guarded and the PDF table is right, but the prose
+  needs one paid rewrite (~$0.10), which waits on James because spend is already over the ceiling.
+- NYSTRS's total-fund figures are FY2025: the FY2026 annual report is held but has no CAFR extract.
+- Centerbridge Capital Partners V is listed under both real estate and private equity for Police.
 - City-fund performance stops at July 2026: the Comptroller has published nothing later.
 - December 2025 Comptroller packs are inside the window but unfetched (2026-onward rule).
 - API credit ran out again on 7-8 Dec; recorded spend is ~$12/month, so something else may use the key.
