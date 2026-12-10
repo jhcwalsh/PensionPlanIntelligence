@@ -26,3 +26,6 @@ db/pension.db
 
 # One-off data backups (old summaries etc.); local only, data not code
 backups/
+
+# Year-note drafts the checks refused; kept locally for inspection only
+plan_notes/rejected/

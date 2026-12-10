@@ -112,3 +112,11 @@ def test_commentary_lends_its_view_but_not_its_figures():
                          "commentary": [{"return_pct": 15.74, "note": "Outperformed by 207 basis points"}]}}
     assert unmatched("It returned 13.98%.", d) == []
     assert unmatched("It returned 15.74%, ahead by 207 basis points.", d) == ["15.74%", "207 basis points"]
+
+
+def test_a_gap_is_signless_however_it_is_phrased():
+    d = {"gap_pct": -17.3}
+    for s in ("a 17.3-point shortfall", "a gap of 17.3 points", "a shortfall of 17.3 percentage points",
+              "17.3 points short of its benchmark", "a deficit of 17.3 points"):
+        assert unmatched(s, d) == [], s
+    assert unmatched("a gain of 17.3 points", d) == ["17.3"]

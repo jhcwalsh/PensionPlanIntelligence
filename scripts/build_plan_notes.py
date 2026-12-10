@@ -175,9 +175,11 @@ def main(argv: list[str] | None = None) -> int:
             spent += result.cost
             if result.markdown is None:
                 outcomes[plan_id] = "not written: " + "; ".join(result.failures)
+                output.save_rejected(plan_id, run_date, result.texts, result.failures, args.out)
                 continue
             md_path, pdf_path = output.save(plan_id, run_date, compose.title(d),
-                                            result.markdown, args.out)
+                                            result.markdown, args.out,
+                                            dossier=d, texts=result.texts)
             outcomes[plan_id] = f"written {md_path} and {pdf_path.name}"
             if result.trimmed:
                 outcomes[plan_id] += (f" (ran long twice; {_plural(result.trimmed, 'closing sentence')}"

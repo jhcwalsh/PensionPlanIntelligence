@@ -227,6 +227,7 @@ class Result:
     attempts: int = 0
     cost: Decimal = Decimal(0)
     trimmed: int = 0            # closing sentences cut by code to fit the limit
+    texts: dict = field(default_factory=dict)   # the checked prose, by section
 
 
 def _content_failures(dossier: dict, texts: dict[str, str]) -> list[str]:
@@ -318,7 +319,9 @@ def compose(client, dossier: dict) -> Result:
             # word that excused a figure's sign.
             result.failures = (_content_failures(dossier, texts)
                                + _length_failure(dossier, texts))
+        result.texts = dict(texts)          # kept even when refused, for inspection
         if result.failures:
             return result
+    result.texts = dict(texts)
     result.markdown = (assemble(dossier, texts) + "\n" + sources_block(dossier)).rstrip() + "\n"
     return result

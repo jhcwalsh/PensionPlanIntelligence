@@ -62,10 +62,12 @@ _FACTORS = {"billion": (Decimal(1000), Decimal(10) ** 9),
 # "trailing its benchmark by 1.87 points"). The word must come *before* the
 # figure: "gained 3.8%, behind its peers" is a claim of a gain.
 _DOWN = re.compile(r"\b(?:below|behind|lagg\w*|trail\w*|underperform\w*|fell|fall\w*|"
-                   r"lost|loss\w*|declin\w*|down|negative|drop\w*|slip\w*|shed)\b", re.I)
+                   r"lost|loss\w*|declin\w*|down|negative|drop\w*|slip\w*|shed|"
+                   r"gap|shortfall|deficit)\b", re.I)
 _NEAR = 30
 # ...or directly after it, as the figure's own unit: "0.31 points behind".
-_DOWN_AFTER = re.compile(r"\s*(?:percentage\s+)?(?:points?|pts?)?\s*(?:behind|below|lower|short)\b", re.I)
+_DOWN_AFTER = re.compile(r"[\s-]*(?:percentage[\s-]+)?(?:points?|pts?)?\s*"
+                         r"(?:behind|below|lower|short\w*|gap|deficit)\b", re.I)
 # Keys whose digits are identifiers or addresses, not facts the note may state.
 # "commentary" is a summary's gloss on a figure: useful for its view, but its
 # own numbers are unchecked and sometimes the benchmark's, so they support nothing.

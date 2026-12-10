@@ -159,6 +159,29 @@ def test_performance_commentary_keeps_views_and_drops_labels(session):
         {"asset_class": "PE", "period": "1 Year", "return_pct": 8.2, "note": None}])))
     session.commit()
     c = build_dossier(session, "nystrs", RUN)["performance"]["commentary"]
-    assert c == [{"asset_class": "Total CRE Equity Portfolio", "period": "1 Year", "return_pct": 0.3,
-                  "benchmark_pct": 4.1, "date": "2026-10-28", "document_id": d1.id,
+    assert c == [{"asset_class": "Total CRE Equity Portfolio", "period": "1 Year",
+                  "date": "2026-10-28", "document_id": d1.id,
                   "note": "Underperformed NCREIF-ODCE; driven by office exposure"}]
+
+
+def test_commentary_reaches_the_writer_without_its_figures():
+    from yearnotes.dossier import view_only
+    assert view_only("Underperformed policy index by 207 basis points") == "Underperformed policy index"
+    assert view_only("Outperformed index by 16 bps; 4.2% over 3 years") == "Outperformed index"
+    assert view_only("Net IRR; 3yr 6.2%, 5yr 6.7%; underperformed Russell 3000+300bp benchmark by -1760bps 1yr") \
+        == "underperformed Russell 3000+300bp benchmark"
+    assert view_only("driven by office/life science exposure and cold storage") \
+        == "driven by office/life science exposure and cold storage"
+    assert view_only("Exceeded benchmark by 0.12% for the month") == "Exceeded benchmark for the month"
+    assert view_only("3yr 10.6%, 5yr 11.0%") is None
+
+
+def test_a_fact_whose_paraphrase_has_a_figure_its_quote_lacks_is_given_as_the_quote(session):
+    """The check trusts only the verified quote, so the writer must not be shown
+    a figure it would then be refused for using."""
+    from yearnotes.dossier import shown_text
+    assert shown_text({"text": "Fees fell to $17.9 million.", "quote": "fees were reduced"}) == "fees were reduced"
+    assert shown_text({"text": "The rate fell to 9.59%.", "quote": "rate decreased to 9.59%"}) \
+        == "The rate fell to 9.59%."
+    assert shown_text({"text": "Jane Doe was hired on 3 March 2026.", "quote": "hiring of Jane Doe"}) \
+        == "Jane Doe was hired on 3 March 2026."

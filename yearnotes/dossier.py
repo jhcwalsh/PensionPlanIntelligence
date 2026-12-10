@@ -13,7 +13,7 @@ from datetime import date
 
 from database import CafrExtract, Document, IpsDocument, Plan, Summary, as_utc
 
-from . import commitments, facts, performance, sources
+from . import checks, commitments, facts, performance, sources
 from .commitments import CLASS_LABELS
 
 
@@ -32,6 +32,29 @@ _NOT_A_VIEW = re.compile(r"not (?:yet )?(?:finali[sz]ed|available|provided|inclu
 _MAX_COMMENTARY = 24
 
 
+_BY_FIGURE = re.compile(
+    r"\s+(?:by|of)\s+(?:approximately\s+|about\s+)?[-−+]?\$?\d[\d.,]*\s?"
+    r"(?:%|bps?\b|basis\s+points?|percentage\s+points?|points?|pts?)?"
+    r"(?:\s+\d+\s?-?(?:yrs?|years?|months?|mos?)\b)?", re.I)
+_HAS_FIGURE = re.compile(r"(?<![+\w])\d[\d.,]*\s?(?:%|bps?\b|basis)", re.I)
+
+
+def view_only(note: str) -> str | None:
+    """A note's view with its figures taken out, or None if nothing is left.
+
+    The summaries' notes mix a judgement ("underperformed, driven by office
+    exposure") with figures that are unchecked and sometimes the benchmark's.
+    The writer ignored an instruction not to quote them, so they are removed
+    before it sees the note.
+    """
+    kept = []
+    for clause in re.split(r";", note):
+        clause = _BY_FIGURE.sub("", clause).strip(" ,.")
+        if clause and _VIEW.search(clause) and not _HAS_FIGURE.search(clause):
+            kept.append(clause)
+    return "; ".join(kept) or None
+
+
 def _commentary(session, docs) -> list[dict]:
     """What the documents say about performance, newest first."""
     when = {d.id: sources.doc_date(d) for d in docs}
@@ -46,13 +69,27 @@ def _commentary(session, docs) -> list[dict]:
             continue
         for it in items if isinstance(items, list) else []:
             note = it.get("note") if isinstance(it, dict) else None
-            if not isinstance(note, str) or not _VIEW.search(note) or _NOT_A_VIEW.search(note):
+            if not isinstance(note, str) or _NOT_A_VIEW.search(note):
+                continue
+            view = view_only(note)
+            if view is None:
                 continue
             out.append({"asset_class": it.get("asset_class"), "period": it.get("period"),
-                        "return_pct": it.get("return_pct"), "benchmark_pct": it.get("benchmark_pct"),
-                        "date": _iso(when[doc_id]), "document_id": doc_id, "note": note.strip()})
+                        "date": _iso(when[doc_id]), "document_id": doc_id, "note": view})
     out.sort(key=lambda c: (c["date"] or "", c["document_id"]), reverse=True)
     return out[:_MAX_COMMENTARY]
+
+
+def shown_text(item: dict) -> str:
+    """What the writer is shown for a fact: its paraphrase, or its quote.
+
+    Only the quote was checked against the document. Where the paraphrase
+    carries a figure the quote does not, the writer is given the quote, so it
+    never sees a figure the number check would then refuse.
+    """
+    if checks.unmatched(item["text"], {"quote": item["quote"]}):
+        return item["quote"]
+    return item["text"]
 
 
 def performance_as_of(rows) -> str | None:
@@ -107,7 +144,7 @@ def build_dossier(session, plan_id: str, run_date: date) -> dict:
     def section(category: str) -> dict:
         chosen = [i for i in items if i["category"] == category]
         return {"as_of": _newest(i["date"] for i in chosen),
-                "items": [{"text": i["text"], "quote": i["quote"], "date": _iso(i["date"]),
+                "items": [{"text": shown_text(i), "quote": i["quote"], "date": _iso(i["date"]),
                            "document_id": i["document_id"]} for i in chosen]}
 
     ips = section("ips")

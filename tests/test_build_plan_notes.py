@@ -77,7 +77,7 @@ def test_refused_note_is_not_saved_and_exits_1(seeded, tmp_path, monkeypatch, ca
     assert main(["nystrs", "fdny_pension", "--approve", "--out", str(out_dir), *DATE]) == 1
     # The empty plan needs no writer, so it is still written; the refused one is not.
     assert sorted(p.name for p in out_dir.iterdir()) == [
-        "fdny_pension_2026-12-09.md", "fdny_pension_2026-12-09.pdf"]
+        "fdny_pension_2026-12-09.md", "fdny_pension_2026-12-09.pdf", "rejected"]
     out = capsys.readouterr().out
     assert "nystrs: not written" in out and "99.9%" in out
 
@@ -141,3 +141,14 @@ def test_refresh_over_budget_stops_the_run(seeded, fake_refresh, tmp_path, monke
 def test_without_refresh_flag_nothing_is_fetched(seeded, fake_refresh, tmp_path):
     main(["nystrs", "--out", str(tmp_path / "out"), *DATE])
     assert fake_refresh["fetch"] == []
+
+
+def test_a_refused_draft_is_kept_for_inspection_outside_the_notes(seeded, tmp_path, monkeypatch, capsys):
+    """Four notes were refused in one run and there was no way to see why."""
+    monkeypatch.setattr(compose_mod, "write_sections",
+                        lambda c, d, feedback=None: ({"other": "It returned 99.9%."}, Decimal(0)))
+    main(["nystrs", "--approve", "--out", str(tmp_path), *DATE])
+    draft = tmp_path / "rejected" / "nystrs_2026-12-09.txt"
+    assert not (tmp_path / "nystrs_2026-12-09.md").exists()
+    text = draft.read_text(encoding="utf-8")
+    assert "99.9%" in text and "not in the dossier" in text
