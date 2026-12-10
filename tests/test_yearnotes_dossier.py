@@ -47,7 +47,7 @@ def test_empty_plan_gives_empty_sections_not_an_error(session):
     assert d["ips"] == {"as_of": None, "items": [], "new_versions": []}
     assert d["staffing"] == {"as_of": None, "items": []} == d["other"]
     assert d["annual_report"] is None and d["sources"] == []
-    assert d["counts"] == {"documents": 0, "board_documents": 0, "unplaced": 0, "unverified_rows": 0, "unread": 0}
+    assert d["counts"] == {"documents": 0, "board_documents": 0, "unplaced": 0, "unverified_rows": 0, "unverified_benchmarks": 0, "unread": 0}
     assert d["window"]["earliest_source"] is None
 
 
@@ -108,7 +108,7 @@ def test_unread_counts_documents_without_a_fact_read(session):
     doc(session, "nystrs", "acfr.pdf", doc_type="cafr", meeting=date(2026, 10, 12))
     read(session, [a])
     assert build_dossier(session, "nystrs", RUN)["counts"] == {
-        "documents": 3, "board_documents": 2, "unplaced": 0, "unverified_rows": 0, "unread": 1}
+        "documents": 3, "board_documents": 2, "unplaced": 0, "unverified_rows": 0, "unverified_benchmarks": 0, "unread": 1}
 
 
 def test_city_fund_counts_unplaced_comptroller_documents(session):
@@ -230,3 +230,19 @@ def test_an_asset_class_figure_not_printed_beside_its_label_is_left_out(session)
     assert [(r["asset_class"], r["return_pct"]) for r in d["performance"]["rows"]] == [
         ("total", 13.56), ("public_equity_us", 20.78)]
     assert d["counts"]["unverified_rows"] == 1
+
+
+def test_an_unsupported_benchmark_is_blanked_and_the_return_kept(session):
+    import json
+    from database import Summary
+    from tests.yearnotes_helpers import FIRE_REPORT
+    text = ("FIRE-TOTAL HEDGE FUNDS* - NET MGR 933 3.73 22.98 11.62 7.35 07/01/2011 "
+            "HFRI FUND OF FUNDS COMPOSITE INDEX + 1% 8.09 17.89 9.24")
+    report = doc(session, "nycrs_comptroller", FIRE_REPORT, doc_type="performance", text=text)
+    session.add(Summary(document_id=report.id, performance_data=json.dumps([
+        {"asset_class": "Hedge Funds", "period": "1 Year", "return_pct": 22.98, "benchmark_pct": 11.62}])))
+    session.commit()
+    plans(session, "fdny_pension")
+    d = build_dossier(session, "fdny_pension", RUN)
+    assert [(r["return_pct"], r["benchmark_pct"]) for r in d["performance"]["rows"]] == [(22.98, None)]
+    assert d["counts"]["unverified_benchmarks"] == 1

@@ -102,13 +102,24 @@ _REACH = 320
 _BENCHMARK_LINE = re.compile(r"\b(?:blend|index|benchmark|custom|russell|msci|s&p|ftse|"
                              r"bloomberg|ncreif|hfri|plus\s+\d+)\b")
 _ROW_END = re.compile(r"\b(?:[a-z]{3}-\d{2}-\d{2}|\d{2}/\d{2}/\d{4})\b")
+_LINE_END = re.compile(r"\b(?:[a-z]{3}-\d{2}-\d{2}|\d{2}/\d{2}/\d{4}|excess)\b")
 
 
 def is_index(label: str | None) -> bool:
     return bool(_INDEX.search(label or ""))
 
 
-def printed_near_label(label: str, value: float, text: str, reach: int = _REACH) -> bool:
+def benchmark_printed(label: str, value: float, text: str) -> bool:
+    """Whether the document prints this number below this label's row, not on it.
+
+    A figure on the row itself is the fund's own: Fire's hedge-fund "benchmark"
+    of 11.62% was its three-year return, two columns along from the 22.98%.
+    """
+    return printed_near_label(label, value, text, below_row=True)
+
+
+def printed_near_label(label: str, value: float, text: str, reach: int = _REACH,
+                       below_row: bool = False) -> bool:
     """Whether the document prints this number within reach after this label.
 
     The second line of defence behind the number check, which cannot see a
@@ -133,10 +144,22 @@ def printed_near_label(label: str, value: float, text: str, reach: int = _REACH)
         # A benchmark's line repeats the composite's name ("Opportunistic Fixed
         # Income JPMGHY / CSFB 50/50 Blend"), and a table row ends at its
         # inception date: past either, the numbers are someone else's.
-        if _BENCHMARK_LINE.search(low, pos, pos + 90):
+        row_end = _ROW_END.search(low, pos, pos + _REACH)
+        own_row = row_end.start() if row_end else pos + _REACH
+        if _BENCHMARK_LINE.search(low, pos, min(pos + 90, own_row)):
             continue
-        row_end = _ROW_END.search(low, pos, pos + reach)
-        for m in _NUMBER.finditer(low, pos, row_end.start() if row_end else pos + reach):
+        if below_row and not row_end:
+            continue                    # no row to be below: nothing vouches for it
+        span = (pos, own_row)
+        if below_row:
+            # Only the very next line, and only if it is an index's: the text
+            # carries each table twice, so the fund's own row comes round again.
+            start = row_end.end()
+            nxt = _LINE_END.search(low, start, start + 400)
+            span = (start, nxt.start() if nxt else start + 400)
+            if not _BENCHMARK_LINE.search(low, *span):
+                continue
+        for m in _NUMBER.finditer(low, *span):
             try:
                 n = abs(float(re.sub(r"[^\d.]", "", m.group(0))))
             except ValueError:

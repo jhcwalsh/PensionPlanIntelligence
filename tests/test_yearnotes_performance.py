@@ -330,3 +330,33 @@ def test_a_table_row_is_dated_by_its_label_when_the_label_has_a_date(session):
         period_label="1 Year (ended 6/30/26)"))
     session.commit()
     assert rows_for(session, "nystrs")[0]["as_of"] == date(2026, 6, 30)
+
+
+def test_a_benchmark_must_be_printed_below_the_row_not_on_it():
+    """Fire's hedge funds "23.0% against an 11.62% benchmark": 11.62 was the
+    fund's own three-year return, two columns along. The index line said 17.89."""
+    from yearnotes.performance import benchmark_printed
+    table = ("FIRE-TOTAL HEDGE FUNDS* - NET MGR 933 3.73 11.37 22.98 12.62 22.98 11.62 7.35 07/01/2011 "
+             "HFRI FUND OF FUNDS COMPOSITE INDEX + 1% 8.09 17.89 9.24 8.09 17.89 11.80")
+    assert benchmark_printed("Hedge Funds", 17.89, table)
+    assert not benchmark_printed("Hedge Funds", 11.62, table)            # on the fund's own row
+    assert not benchmark_printed("Hedge Funds", 6.01, table)             # nowhere
+
+
+def test_a_repeat_of_the_funds_own_row_is_not_its_benchmark():
+    """The extracted text carries each table twice, plain and piped."""
+    from yearnotes.performance import benchmark_printed
+    twice = ("FIRE-TOTAL HEDGE FUNDS* - NET MGR 933 22.98 11.62 7.35 07/01/2011 "
+             "FIRE-TOTAL HEDGE FUNDS* - NET MGR | 933 | 22.98 | 11.62 | 7.35 | 07/01/2011 "
+             "HFRI FUND OF FUNDS COMPOSITE INDEX + 1% 17.89 11.80")
+    assert not benchmark_printed("Hedge Funds", 11.62, twice)
+    assert benchmark_printed("Hedge Funds", 17.89, twice)
+
+
+def test_the_index_line_ends_at_its_excess_row():
+    from yearnotes.performance import benchmark_printed
+    table = ("FIRE-TOTAL HEDGE FUNDS* - NET MGR 933 22.98 11.62 07/01/2011 HFRI FUND OF FUNDS COMPOSITE "
+             "INDEX + 1% 17.89 11.85 EXCESS RETURN 5.09 (0.23) FIRE-TOTAL DIRECT HEDGE FUNDS* 933 22.98 11.62")
+    assert benchmark_printed("Hedge Funds", 17.89, table)
+    assert not benchmark_printed("Hedge Funds", 11.62, table)
+    assert not benchmark_printed("Hedge Funds", 5.09, table)             # the excess, not the index
