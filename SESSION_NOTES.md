@@ -22,6 +22,7 @@
 - First real run: FDNY written, two notes refused for length, one held back by a garbled read. Fixed: writer aimed at 80% of the room; a garbled fact-read answer retried once; pack figures dated by their label; writer told a standing policy is not a change.
 - Second run: NYSTRS and FDNY written; NYCERS and NYCPPF still over (511, 541 words). Added a word cap per section in the prompt and, after the retry, code cuts closing sentences (longest section first) until the note fits; the run reports each cut. Spec updated.
 - Reading the notes: NYCERS and Fire both showed the same $256.5m to one KKR fund. A shared Comptroller commitment now gives its amount only to a fund whose own document states it, and is dated by that fund's own documents; a class with no sized rows has no total.
+- Fixed a test left red by the previous commit (the instruction wrapped mid-phrase) and told the writer never to add figures up itself, after the NYCPPF note was refused for a $290 million sum of its own.
 
 **Why**
 - James chose the mix: performance and commitments from data already extracted; a cached Haiku re-read of
