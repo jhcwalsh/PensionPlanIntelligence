@@ -2,6 +2,7 @@
 
     python -m scripts.build_plan_notes nystrs nycers            # price it, spend nothing
     python -m scripts.build_plan_notes nystrs nycers --approve --budget 5
+    python -m scripts.build_plan_notes nystrs nycers --refresh      # fetch first; still spends nothing
 
 Each note covers the 12 months to the run date: performance, new private-
 market and hedge fund investments, IPS changes, staffing, other developments.
@@ -17,6 +18,11 @@ A plan gets no note, and the run exits 1, when any of its documents is still
 unread (budget, or a read that failed) or when the note fails the number or
 word check twice. A partial or unchecked note is never saved.
 
+``--refresh`` first brings the plans' inputs up to date (yearnotes/refresh.py).
+Fetching and text extraction are free and always run; summarising and the
+other paid steps run only with ``--approve``, and count against the same
+budget by their estimate.
+
 Notes go to ``plan_notes/``, which the app does not serve.
 """
 from __future__ import annotations
@@ -30,7 +36,7 @@ from pathlib import Path
 
 import database
 from database import Plan
-from yearnotes import compose, dossier, facts, output, sources
+from yearnotes import compose, dossier, facts, output, refresh, sources
 
 COMPOSE_ESTIMATE = Decimal("0.15")      # one Sonnet note, with room for a retry
 
@@ -85,22 +91,54 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Unknown plan id: {', '.join(unknown)}")
             return 2
 
-        surveys = {p: _survey(session, p, run_date) for p in args.plan_ids}
-        total = sum((s["estimate"] for s in surveys.values()), Decimal(0))
-        for plan_id, s in surveys.items():
-            print(f"{plan_id}: documents in window: {len(s['sset'].docs)}, "
-                  f"board documents: {len(s['board'])}, "
-                  f"unplaced Comptroller documents: {len(s['sset'].unplaced)}, "
-                  f"awaiting a fact read: {len(s['todo'])}, "
-                  f"estimate ${s['estimate']:.2f}")
-        print(f"Estimated total ${total:.2f}; budget ${args.budget:.2f}")
+        fetch_ids: list[str] = []
+        if args.refresh:
+            fetch_ids = refresh.refresh_ids(args.plan_ids)
+            print(f"Refresh: fetching {', '.join(fetch_ids)}")
+            refresh.fetch_and_extract(fetch_ids, args.plan_ids)
+            work = refresh.waiting(session, fetch_ids, args.plan_ids)
+            print(f"Refresh: to summarise: {len(work['unsummarised'])}, "
+                  f"performance reports to read: {len(work['unread_reports'])}, "
+                  f"annual reports to extract: {len(work['cafrs'])}")
+            print(f"Refresh estimate ${work['estimate']:.2f}")
+
+        def survey_all() -> tuple[dict, Decimal]:
+            found = {p: _survey(session, p, run_date) for p in args.plan_ids}
+            for plan_id, s in found.items():
+                print(f"{plan_id}: documents in window: {len(s['sset'].docs)}, "
+                      f"board documents: {len(s['board'])}, "
+                      f"unplaced Comptroller documents: {len(s['sset'].unplaced)}, "
+                      f"awaiting a fact read: {len(s['todo'])}, "
+                      f"estimate ${s['estimate']:.2f}")
+            return found, sum((s["estimate"] for s in found.values()), Decimal(0))
 
         if not args.approve:
+            _, total = survey_all()
+            print(f"Estimated total for the notes ${total:.2f}; budget ${args.budget:.2f}")
+            if args.refresh:
+                print("These figures will change once the refresh has been run with --approve.")
             print("Nothing spent. Re-run with --approve to build the notes.")
             return 0
-        if total > args.budget:
-            print(f"The estimate is over the budget, so nothing was spent. "
-                  f"Raise --budget to at least {total:.2f}.")
+
+        spent = Decimal(0)
+        if args.refresh:
+            try:
+                done = refresh.run_paid(session, fetch_ids, args.plan_ids, args.budget)
+            except refresh.BudgetExceeded as exc:
+                print(f"Nothing spent: {exc}.")
+                return 1
+            spent += done["estimate"]
+            print(f"Refresh done (estimated ${done['estimate']:.2f}).")
+            if done["shape_changed"]:
+                print("plan_asset_class_horizon shape changed: restart the Render service.")
+            session.expire_all()
+
+        surveys, total = survey_all()
+        print(f"Estimated total for the notes ${total:.2f}; "
+              f"budget ${args.budget:.2f}, of which ${spent:.2f} is used")
+        if spent + total > args.budget:
+            print(f"The estimate is over the budget, so no notes were built. "
+                  f"Raise --budget to at least {spent + total:.2f}.")
             return 1
 
         client = None
@@ -112,7 +150,6 @@ def main(argv: list[str] | None = None) -> int:
             import summarizer
             client = summarizer._get_client()
 
-        spent = Decimal(0)
         outcomes: dict[str, str] = {}
         for plan_id, s in surveys.items():
             read = facts.read_pending(session, client, s["board"], args.budget, spent)

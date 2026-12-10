@@ -398,3 +398,32 @@ def test_a_failed_read_does_not_stop_the_run(session, monkeypatch):
     read_sections.main()
 
     assert session.query(DocumentSectionRead).count() == 2
+
+
+def test_backlog_can_be_limited_to_named_plans(session):
+    """build_plan_notes refreshes one plan's reports without buying the corpus."""
+    mine, = _docs(session, n=1)
+    other = Document(plan_id="calpers", url="https://x/other.pdf", filename="other.pdf",
+                     extraction_status="done", extracted_text=LONG)
+    session.add(other)
+    session.commit()
+
+    everything = {d.id for d in read_sections.backlog_documents(session)}
+    assert everything == {mine.id, other.id}
+    only = [d.id for d in read_sections.backlog_documents(session, plan_ids=["calpers"])]
+    assert only == [other.id]
+
+
+def test_plan_flag_reaches_the_backlog(session, monkeypatch, capsys):
+    _docs(session, n=1)
+    seen = {}
+    real = read_sections.backlog_documents
+
+    def spy(session, reread=False, plan_ids=None):
+        seen["plan_ids"] = plan_ids
+        return real(session, reread=reread, plan_ids=plan_ids)
+
+    monkeypatch.setattr(read_sections, "backlog_documents", spy)
+    monkeypatch.setattr("sys.argv", ["read_sections", "--plan", "calpers", "--plan", "mcera"])
+    read_sections.main()
+    assert seen["plan_ids"] == ["calpers", "mcera"]

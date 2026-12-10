@@ -100,8 +100,12 @@ def read_offsets(session) -> dict[int, set[int]]:
     return seen
 
 
-def backlog_documents(session, reread: bool = False):
+def backlog_documents(session, reread: bool = False,
+                      plan_ids: list[str] | None = None):
     """Documents the summariser truncated, with no section read yet.
+
+    ``plan_ids`` limits the backlog to those plans, for a caller that wants
+    one plan's documents read without pricing the whole corpus.
 
     With ``reread=True`` the "no section read yet" clause is dropped and every
     long document is a candidate, because the interesting unit stops being the
@@ -133,6 +137,8 @@ def backlog_documents(session, reread: bool = False):
     q = session.query(Document).filter(
         Document.extracted_text.isnot(None),
         func.octet_length(Document.extracted_text) > min_bytes)
+    if plan_ids:
+        q = q.filter(Document.plan_id.in_(plan_ids))
     if not reread:
         q = (q.outerjoin(DocumentSectionRead,
                          DocumentSectionRead.document_id == Document.id)
@@ -238,6 +244,8 @@ def main() -> int:
                          "windows at offsets not already in "
                          "document_section_read. For text that has grown "
                          "since its read.")
+    ap.add_argument("--plan", action="append", dest="plans", metavar="PLAN_ID",
+                    help="only this plan's documents; repeat for several")
     ap.add_argument("--workers", type=int, default=12,
                     help="concurrent reads (default 12). A window takes ~45s, "
                          "so serial is 12 hours for the full corpus.")
@@ -254,7 +262,8 @@ def main() -> int:
     session = database.SessionLocal()
     try:
         work, blank, already = _worklist(
-            backlog_documents(session, reread=args.reread).yield_per(50),
+            backlog_documents(session, reread=args.reread,
+                              plan_ids=args.plans).yield_per(50),
             args.top, args.limit,
             per_plan=args.per_plan or None,
             seen_offsets=read_offsets(session) if args.reread else None)
