@@ -11,6 +11,7 @@
 - Fetcher: the Comptroller's library is 111 pages and only page 1 was read. Registry now lists pages
   2-3, `12.03.2026-` dates parse, and seven missed 2026 documents were backfilled.
 - Spec and plan in `docs/superpowers/`; how-to and traps in CLAUDE.md "Plan year notes".
+- `.gitattributes` marks `*.pdf` binary: these are the first PDFs in git and autocrlf saw them as text.
 
 **Why**
 - James chose: performance and commitments from data already extracted, one cached Haiku read per
@@ -301,9 +302,35 @@
 **Next**
 1. Add ipopif_il's FY2026 link to `cafr_url_by_year` when the report appears (with the other curated plans).
 
+## 2026-10-14 — ct_trs's "FY2026 CAFR" was its actuarial valuation
+
+**Done**
+- Neon document 3128 (`sr_actval25.pdf`) retagged from `cafr` FY2026 to `actuarial_valuation`, fiscal year
+  cleared. Its summary and section read are kept. ct_trs now shows "Missing CAFR" on the coverage page.
+- `data/known_plans.json`: dropped ct_trs's `cafr_url` (it pointed at the valuation) and noted why.
+- `database.NON_MEETING_DOC_TYPES` replaces three copies of `["cafr", "performance"]` (meeting feed,
+  Activity tab, notes count) and includes the new type; `queries.BOARD_MATERIAL_EXCLUDED_TYPES` too.
+  New test in `tests/test_queries.py`. Performance view rebuilt.
+
+**Why**
+- CT TRB publishes no standalone annual report; TRS sits in the State of Connecticut ACFR. The static
+  `cafr_url` re-claimed the valuation each month as "already have FY2026", so the gap was invisible.
+
+**Broken / unsure**
+- The valuation's FY2024 total return (11.49%) still feeds the performance view; it is a real figure.
+
+**Next**
+1. Tighten the lacers and pers_phoenix Investment Section ranges.
+
+**Later the same day: registry edits now reach the database.** `database.upsert_plan` updated nothing on an
+existing row, so Neon had drifted: 53 materials URLs, 12 websites and SamCERA's abbreviation were stale. It
+now writes every registry key present in the entry (absent keys left alone); new `tests/test_upsert_plan.py`.
+Neon synced once by hand (0 fields differ) and 13 twins rewritten. The daily pipeline keeps cloud plans in
+step from now on; WAF-blocked plans only sync when the Mac mini job runs, which is still not loaded.
+
+
 ## History
 
-- 2026-10-14 — ct_trs's "FY2026 CAFR" was its actuarial valuation; fixed and re-tagged.
 - 2026-10-12 — Catch-up after the month-long cron outage: 76 FY2025 CAFRs, Q3 quarterly published;
   September monthly skipped by choice. Open: `upsert_plan` only inserts, so registry fixes miss the DB.
 - 2026-10-11 — Every cron but weekly-watch had stopped since 13 Sep (preflight ran before the API key was
