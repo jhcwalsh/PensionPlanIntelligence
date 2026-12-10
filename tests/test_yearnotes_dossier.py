@@ -1,0 +1,134 @@
+"""The dossier a year note is written from."""
+import json
+from datetime import date
+from decimal import Decimal
+
+from database import (CafrExtract, CafrPerformance, FundCommitment, IpsDocument,
+                      PlanAssetClassHorizon)
+from tests.yearnotes_helpers import POLICE_REPORT, RUN, doc, dt, plans
+from yearnotes import facts
+from yearnotes.dossier import build_dossier
+
+LONG = "The Board approved the hiring of Jane Doe as Chief Investment Officer. " * 20
+COMP = "nycrs_comptroller"
+
+
+def minutes(session, name, meeting, text=LONG):
+    return doc(session, "nystrs", name, doc_type="minutes", meeting=meeting, text=text, pages=5)
+
+
+def read(session, docs):
+    facts.read_pending(session, None, docs, budget=Decimal("5"))
+
+
+def ips(session, plan_id, content_hash, fetched):
+    session.add(IpsDocument(plan_id=plan_id, content_hash=content_hash,
+                            url=f"https://example.org/{content_hash}.pdf",
+                            filename=f"{content_hash}.pdf", fetched_at=dt(fetched)))
+    session.commit()
+
+
+def test_dossier_is_json_serialisable(session):
+    m = minutes(session, "m.pdf", date(2026, 7, 29))
+    read(session, [m])
+    d = build_dossier(session, "nystrs", RUN)
+    json.dumps(d)
+    assert d["plan"] == {"id": "nystrs", "name": "New York State Teachers' Retirement System",
+                         "abbreviation": "NYSTRS"}
+    assert d["window"] == {"start": "2025-12-09", "end": "2026-12-09",
+                           "earliest_source": "2026-07-29"}
+
+
+def test_empty_plan_gives_empty_sections_not_an_error(session):
+    plans(session, "fdny_pension")
+    d = build_dossier(session, "fdny_pension", RUN)
+    assert d["performance"] == {"as_of": None, "rows": []}
+    assert d["investments"] == {"as_of": None, "rows": [], "totals": {}}
+    assert d["ips"] == {"as_of": None, "items": [], "new_versions": []}
+    assert d["staffing"] == {"as_of": None, "items": []} == d["other"]
+    assert d["annual_report"] is None and d["sources"] == []
+    assert d["counts"] == {"documents": 0, "board_documents": 0, "unplaced": 0, "unread": 0}
+    assert d["window"]["earliest_source"] is None
+
+
+def test_section_as_of_is_its_newest_item(session):
+    old, new = minutes(session, "old.pdf", date(2026, 1, 28)), minutes(session, "new.pdf", date(2026, 10, 28))
+    read(session, [old, new])
+    d = build_dossier(session, "nystrs", RUN)
+    assert d["other"]["as_of"] == "2026-10-28" and len(d["other"]["items"]) == 2
+    assert d["staffing"]["as_of"] is None
+
+
+def test_performance_and_investments_sections(session):
+    plans(session, "nystrs")
+    session.add(PlanAssetClassHorizon(
+        plan_id="nystrs", asset_class="total", horizon_key="annual", return_pct=10.2,
+        as_of_date=date(2026, 6, 30), period_end="2026Q2", source="board_doc"))
+    session.add(FundCommitment(plan_id="nystrs", manager_canonical="KKR", fund_name_raw="Fund XIV",
+                               asset_class="private_equity", amount_millions=256.5,
+                               status="approved", first_seen="2026-03-01"))
+    session.commit()
+    d = build_dossier(session, "nystrs", RUN)
+    assert d["performance"]["as_of"] == "2026-06-30"
+    assert d["performance"]["rows"][0]["return_pct"] == 10.2
+    assert d["investments"]["as_of"] == "2026-03-01"
+    assert d["investments"]["rows"][0]["asset_class"] == "Private equity"
+    assert d["investments"]["totals"] == {
+        "Private equity": {"count": 1, "total_millions": 256.5, "unsized": 0}}
+
+
+def test_first_ips_version_is_not_a_change(session):
+    plans(session, "nystrs")
+    ips(session, "nystrs", "a" * 64, date(2026, 6, 1))
+    assert build_dossier(session, "nystrs", RUN)["ips"]["new_versions"] == []
+
+
+def test_second_ips_version_in_window_is_listed(session):
+    plans(session, "nystrs")
+    ips(session, "nystrs", "a" * 64, date(2025, 6, 1))
+    ips(session, "nystrs", "b" * 64, date(2026, 6, 1))
+    d = build_dossier(session, "nystrs", RUN)
+    assert d["ips"]["new_versions"] == [{"date": "2026-06-01", "filename": "b" * 64 + ".pdf"}]
+    assert d["ips"]["as_of"] == "2026-06-01"
+
+
+def test_sources_list_only_documents_that_supplied_something(session):
+    used = minutes(session, "used.pdf", date(2026, 7, 29))
+    minutes(session, "unread.pdf", date(2026, 8, 1))
+    read(session, [used])
+    d = build_dossier(session, "nystrs", RUN)
+    assert [s["filename"] for s in d["sources"]] == ["used.pdf"]
+    assert d["sources"][0] == {"document_id": used.id, "date": "2026-07-29",
+                               "filename": "used.pdf", "url": used.url}
+
+
+def test_unread_counts_documents_without_a_fact_read(session):
+    a = minutes(session, "a.pdf", date(2026, 7, 29))
+    minutes(session, "b.pdf", date(2026, 8, 1))
+    doc(session, "nystrs", "acfr.pdf", doc_type="cafr", meeting=date(2026, 10, 12))
+    read(session, [a])
+    assert build_dossier(session, "nystrs", RUN)["counts"] == {
+        "documents": 3, "board_documents": 2, "unplaced": 0, "unread": 1}
+
+
+def test_city_fund_counts_unplaced_comptroller_documents(session):
+    plans(session)
+    doc(session, COMP, "ACFR-2025.pdf", doc_type="cafr", meeting=date(2026, 4, 1))
+    doc(session, COMP, POLICE_REPORT, doc_type="performance")
+    d = build_dossier(session, "nycppf", RUN)
+    assert d["counts"]["unplaced"] == 1 and d["counts"]["documents"] == 1
+
+
+def test_annual_report_carries_the_latest_years_returns(session):
+    plans(session, "nystrs")
+    for fy, ret in ((2025, 11.5), (2026, 9.7)):
+        ex = CafrExtract(plan_id="nystrs", fiscal_year=fy)
+        ex.performance.append(CafrPerformance(scope="total_fund", period="fy", return_pct=ret,
+                                              benchmark_return_pct=9.0))
+        ex.performance.append(CafrPerformance(scope="Private Equity", period="fy", return_pct=None))
+        session.add(ex)
+    session.commit()
+    assert build_dossier(session, "nystrs", RUN)["annual_report"] == {
+        "fiscal_year": 2026,
+        "returns": [{"scope": "total_fund", "period": "fy", "return_pct": 9.7,
+                     "benchmark_pct": 9.0}]}
