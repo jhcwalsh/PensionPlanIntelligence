@@ -8,6 +8,7 @@
   First four plans: nystrs, nycers, nycppf, fdny_pension.
 - Spec: `docs/superpowers/specs/2026-12-09-plan-year-notes-design.md`.
   Plan (12 tasks): `docs/superpowers/plans/2026-12-09-plan-year-notes.md`.
+- Task 1: `yearnotes/city_funds.py` + `data/comptroller_fund_tokens.json` map a Comptroller filename to its NYC fund; no match or two matches is unplaced.
 
 **Why**
 - James chose the mix: performance and commitments from data already extracted; a cached Haiku re-read of

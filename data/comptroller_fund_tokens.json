@@ -1,0 +1,7 @@
+{
+  "nycers": ["NYCERS", "Employees-Retirement-System"],
+  "nycppf": ["POLICE", "Police-Pension-Fund"],
+  "fdny_pension": ["FIRE", "Fire-Pension-Fund"],
+  "trsnyc": ["TRS", "Teachers-Retirement-System"],
+  "bers_nyc": ["BERS", "Board-of-Education"]
+}
