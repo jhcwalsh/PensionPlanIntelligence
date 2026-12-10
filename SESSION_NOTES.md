@@ -1,5 +1,33 @@
 # Session notes
 
+## 2026-12-09 — Plan year notes: design and plan
+
+**Done**
+- Designed a one-page, 500-word "year in review" note per plan for an investment professional:
+  performance, new private-market and hedge fund investments, IPS changes, staffing, other developments.
+  First four plans: nystrs, nycers, nycppf, fdny_pension.
+- Spec: `docs/superpowers/specs/2026-12-09-plan-year-notes-design.md`.
+  Plan (12 tasks): `docs/superpowers/plans/2026-12-09-plan-year-notes.md`.
+
+**Why**
+- James chose the mix: performance and commitments from data already extracted; a cached Haiku re-read of
+  board documents only for IPS, staffing and other developments. Sonnet writes; code checks every figure
+  against the source data and the word count, and refuses to save a note that fails twice.
+- The three NYC funds' investment material is filed under `nycrs_comptroller`, split by fund in the
+  filename. The note maps documents to funds by filename at build time; nothing is re-filed in the database.
+
+**Broken / unsure**
+- `plan_asset_class_horizon` merges all five NYC funds into one set of rows under the Comptroller, so
+  those rows cannot be trusted per fund. The note sidesteps it; the Performance tab still shows it.
+- Comptroller monthly performance reports stop at the `09-2026` file (July data) and `03`, `04`, `08-2026`
+  are missing. Cause not yet known (Task 11).
+- Anthropic credit ran out again on 7-8 Dec; recorded spend here is only ~$12/month, so something else
+  may be using the key.
+
+**Next**
+1. Build tasks 1-10, then find the missing Comptroller reports (Task 11).
+2. Price the first real run and get James's go-ahead on the spend before running it (Task 12).
+
 ## 2026-10-27 — Coverage repair: 18 plans' discovery fixed
 
 **Done**
