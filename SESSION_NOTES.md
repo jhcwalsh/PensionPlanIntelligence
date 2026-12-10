@@ -10,6 +10,7 @@
   Plan (12 tasks): `docs/superpowers/plans/2026-12-09-plan-year-notes.md`.
 - Task 1: `yearnotes/city_funds.py` + `data/comptroller_fund_tokens.json` map a Comptroller filename to its NYC fund; no match or two matches is unplaced.
 - Task 2: `yearnotes/sources.py` sets the 12-month window and picks a plan's documents, adding a city fund's Comptroller documents; a document's place in time and the date its figures run to are kept separate.
+- Task 3: `yearnotes/performance.py`. An ordinary plan reads the horizon table; a city fund is read report by report from its own Comptroller documents, keeping the benchmark and the gap to it.
 
 **Why**
 - James chose the mix: performance and commitments from data already extracted; a cached Haiku re-read of
