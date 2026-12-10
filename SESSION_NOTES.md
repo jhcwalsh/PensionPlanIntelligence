@@ -13,6 +13,7 @@
 - Spec and plan in `docs/superpowers/`; how-to and traps in CLAUDE.md "Plan year notes".
 - `.gitattributes` marks `*.pdf` binary: these are the first PDFs in git and autocrlf saw them as text.
 - Independent review: the number check could accept wrong figures (digits from filenames and urls, a fact's unverified paraphrase, $1.2 billion against a held 1.2, a sign excused by a nearby 'under', a figure hidden after a month name). All closed, plus: unextracted documents no longer cached as empty, a failed read's cost counted, budget priced from text length, label dates take a range's end, genuine 'Total Plan Assets' labels kept, trimming never splits 'U.S. Equity'.
+- James's follow-up: sections with nothing in them are now left out (no 'None recorded' lines, no 'not available' wording), and the note carries the documents' own view of performance from the summaries' per-figure notes. Those notes' figures are not trusted: only the view is used.
 
 **Why**
 - James chose: performance and commitments from data already extracted, one cached Haiku read per

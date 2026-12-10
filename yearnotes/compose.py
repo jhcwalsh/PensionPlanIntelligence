@@ -2,9 +2,14 @@
 
 The writer is asked only for the prose of the sections that have something
 to say. Everything else is laid down by code: the title, the line saying what
-the note covers, the headings, each section's "as of" date, the fixed sentence
-for a section with nothing in it, and the sources. That keeps the things a
-reader relies on for orientation out of the model's hands.
+the note covers, the headings, each section's "as of" date and the sources.
+That keeps the things a reader relies on for orientation out of the model's
+hands.
+
+A note says what is known and nothing about what is not. A section with
+nothing in it is left out, heading and all, and so is one the writer returns
+empty because its items held nothing worth reporting. (Until 2026-12-10 an
+empty section carried a fixed "None recorded" line; James asked for those out.)
 
 A note is checked twice over: every figure in the writer's prose must be in
 the dossier, and the body must fit the word limit. On a failure the writer is
@@ -48,34 +53,45 @@ Rules:
   does not, leave it out. Copy figures as given; you may round them.
 - Write plain declarative prose in full sentences. No bullet points, no
   headings, no bold, no document ids.
+- Never say what is missing, unavailable, undisclosed, not finalised or not
+  recorded, and never mention "the documents held". Say only what is known.
+  If a section has nothing worth reporting, return an empty string for it.
 - Performance: lead with the total fund, then the asset classes that matter
   most. Give the period each figure covers. Where a figure's date differs
   from the section's "as_of", say what date it runs to. Where a row's
   "date_known" is false its "as_of" is only a meeting date: prefer rows
   whose date is known, and if you use one give no end date for it.
-  If there is no row for asset class "total", say the documents held give
-  no total-fund return for the period, then give the annual report's
-  total-fund figure with its fiscal year if there is one. Never present an
-  asset class's or a programme's return as the fund's.
+  If there is no row for asset class "total", lead with the annual
+  report's total-fund figure and its fiscal year if there is one, otherwise
+  go straight to the asset classes. Never present an asset class's or a
+  programme's return as the fund's.
+  "commentary" holds what the documents themselves say about how the
+  portfolio, an asset class or a manager performed and why. Where it gives
+  a view (what drove a result, what lagged, what beat or missed its
+  benchmark, a manager singled out), work the most telling of it in beside
+  the figure it explains, as the plan's or its consultant's view. Report
+  views the documents state; add none of your own. Figures inside
+  "commentary" are unchecked: take the view, not the number, and quote
+  figures only from "rows".
 - New investments: name the managers and funds with their amounts, grouped by
   asset class, largest first. Use the totals given. If there are too many to
   name, name the largest and say how many there were using the count given.
-  A commitment with no amount is named without one; never give it another
-  fund's figure. Where a class has unsized rows, its total covers the
-  sized commitments only, so say so ("$X across the N with a disclosed
-  size"). Never add figures up yourself: use only the totals given.
+  A commitment with no amount is named without one and without comment
+  (not "undisclosed"); never give it another fund's figure. A class total
+  covers its "sized" commitments only: write "$X across N funds" with N
+  the "sized" count, then name any others as further commitments. A class
+  whose total is null is listed by fund name only. Never add figures up
+  yourself: use only the totals given.
 - IPS changes: report only an actual change to the investment policy, the
   target allocation, a policy range or a benchmark, adopted or formally
   proposed in the period. A statement of an existing limit, target or
-  guideline is not a change. If the items given hold no change, write exactly:
-  None recorded in the documents held.
+  guideline is not a change. If the items given hold no change, return an
+  empty string.
 - Staffing changes: hires, departures, promotions and board changes, with
-  names, roles and dates. If the items hold none, write exactly:
-  None recorded in the documents held.
+  names, roles and dates. If the items hold none, return an empty string.
 - Other key developments: events and decisions of the period, the most
   consequential first. Leave out the routine and leave out standing
-  descriptions of a programme. If nothing qualifies, write exactly:
-  None recorded in the documents held.
+  descriptions of a programme. If nothing qualifies, return an empty string.
 - Be specific and economical. Every sentence should carry a fact.
 
 Answer with a JSON object and nothing else, mapping each section you are
@@ -93,19 +109,18 @@ def title(dossier: dict) -> str:
     return f"{plan['name']} ({plan['abbreviation']}): year in review"
 
 
-def empty_line(section: str, dossier: dict) -> str | None:
-    """The fixed sentence for a section with nothing to say, else None."""
+# Sections the writer may hand back empty: their items can hold nothing
+# worth reporting. Performance and investments are built from rows, so a row
+# with no prose is a writer that skipped its job.
+_OPTIONAL = ("ips", "staffing", "other")
+
+
+def has_content(section: str, dossier: dict) -> bool:
+    """Whether the dossier holds anything for this section."""
     data = dossier[section]
-    if section == "performance":
-        return None if data["rows"] else "No performance figures held for this period."
-    if section == "investments":
-        return (None if data["rows"]
-                else "No new private-market or hedge fund commitments recorded.")
-    if data["items"] or data.get("new_versions"):
-        return None
-    if dossier["counts"]["board_documents"] > 0:
-        return "None recorded in the documents held."
-    return "No source material held for this period."
+    if section in ("performance", "investments"):
+        return bool(data["rows"])
+    return bool(data["items"] or data.get("new_versions"))
 
 
 def assemble(dossier: dict, texts: dict[str, str]) -> str:
@@ -117,14 +132,13 @@ def assemble(dossier: dict, texts: dict[str, str]) -> str:
         covers += f" Earliest source held: {_long(earliest)}."
     parts = [f"# {title(dossier)}", f"*{covers}*"]
     for section in SECTIONS:
+        text = texts.get(section, "").strip()
+        if not has_content(section, dossier) or (not text and section in _OPTIONAL and texts):
+            continue                      # nothing to say: no heading either
         parts.append(f"## {HEADINGS[section]}")
-        fixed = empty_line(section, dossier)
-        if fixed:
-            parts.append(fixed)
-            continue
         if dossier[section].get("as_of"):
             parts.append(f"*As of {_long(dossier[section]['as_of'])}*")
-        parts.append(texts.get(section, "").strip())
+        parts.append(text)
     return "\n\n".join(p for p in parts if p) + "\n"
 
 
@@ -151,7 +165,7 @@ def parse_sections(raw: str) -> dict[str, str]:
 
 
 def _wanted(dossier: dict) -> list[str]:
-    return [s for s in SECTIONS if empty_line(s, dossier) is None]
+    return [s for s in SECTIONS if has_content(s, dossier)]
 
 
 # Models count words badly: on the first real run two notes of four came
@@ -218,7 +232,8 @@ class Result:
 def _content_failures(dossier: dict, texts: dict[str, str]) -> list[str]:
     """Failures no trimming can cure: a missing section, an unsupported figure."""
     out = []
-    missing = [HEADINGS[s] for s in _wanted(dossier) if not texts.get(s)]
+    missing = [HEADINGS[s] for s in _wanted(dossier)
+               if not (texts.get(s) or "").strip() and s not in _OPTIONAL]
     if missing:
         out.append(f"no text was given for: {', '.join(missing)}")
     bad = checks.unmatched("\n".join(texts.values()), dossier)

@@ -6,7 +6,7 @@ from decimal import Decimal
 from yearnotes import compose as compose_mod
 from yearnotes import output
 from yearnotes.checks import word_count
-from yearnotes.compose import assemble, compose, empty_line, sources_block
+from yearnotes.compose import assemble, compose, has_content, sources_block
 
 EMPTY_DOSSIER = {
     "plan": {"id": "fdny_pension", "name": "New York City Fire Department Pension Fund",
@@ -49,28 +49,43 @@ def test_empty_plan_still_gets_a_note():
     assert r.markdown.startswith(
         "# New York City Fire Department Pension Fund (FDNY Pension): year in review")
     assert "*Covers 9 December 2025 to 9 December 2026.*" in r.markdown
-    assert "No performance figures held for this period." in r.markdown
-    assert "No new private-market or hedge fund commitments recorded." in r.markdown
-    assert r.markdown.count("No source material held for this period.") == 3
-    assert "*As of" not in r.markdown and "## Sources" not in r.markdown
+    # A note says what is known. A section with nothing in it is left out, heading and all.
+    assert "## " not in r.markdown and "held" not in r.markdown and "recorded" not in r.markdown
+    assert "*As of" not in r.markdown
     assert r.attempts == 0 and r.failures == []
 
 
-def test_documents_held_but_nothing_found_reads_differently():
-    d = copy.deepcopy(EMPTY_DOSSIER)
+def test_a_section_with_nothing_in_it_is_left_out():
+    d = dossier()
     d["counts"]["board_documents"] = 4
-    assert empty_line("staffing", d) == "None recorded in the documents held."
-    assert empty_line("ips", d) == "None recorded in the documents held."
+    assert has_content("performance", d) and not has_content("staffing", d)
+    body = assemble(d, {"performance": "It returned 0.18%."})
+    assert "## Performance" in body and "## Staffing" not in body and "## IPS" not in body
+
+
+def test_a_section_the_writer_judged_empty_is_left_out(monkeypatch):
+    """The items held a standing policy and no change: the writer returns nothing."""
+    d = dossier()
+    d["ips"] = {"as_of": "2026-06-01", "new_versions": [],
+                "items": [{"text": "Leverage limit is 65%.", "quote": "limit of 65%", "date": "2026-06-01"}]}
+    monkeypatch.setattr(compose_mod, "write_sections", lambda c, d, feedback=None: (
+        {"performance": "It returned 0.18%.", "ips": ""}, Decimal(0)))
+    r = compose(None, d)
+    assert r.failures == [] and "## Performance" in r.markdown and "## IPS" not in r.markdown
 
 
 def test_a_new_ips_version_is_content():
     d = copy.deepcopy(EMPTY_DOSSIER)
     d["ips"]["new_versions"] = [{"date": "2026-06-01", "filename": "ips.pdf"}]
-    assert empty_line("ips", d) is None
+    assert has_content("ips", d)
 
 
 def test_sections_appear_in_the_fixed_order():
-    body = assemble(dossier(), {"performance": "Text."})
+    d = dossier()
+    d["investments"] = {"as_of": "2026-07-31", "rows": [{"fund": "F"}], "totals": {}}
+    item = {"items": [{"text": "t", "quote": "q", "date": "2026-07-31"}], "as_of": "2026-07-31"}
+    d["ips"], d["staffing"], d["other"] = {**item, "new_versions": []}, dict(item), dict(item)
+    body = assemble(d, {s: "Text." for s in compose_mod.SECTIONS})
     order = [body.index(h) for h in ("## Performance", "## New investments", "## IPS changes",
                                      "## Staffing changes", "## Other key developments")]
     assert order == sorted(order)
@@ -169,8 +184,7 @@ def test_retry_tells_the_writer_how_long_each_section_was(monkeypatch):
 
 
 def test_writer_is_told_a_standing_policy_is_not_a_change():
-    assert "None recorded in the documents held." in compose_mod._SYSTEM
-    assert "not a change" in compose_mod._SYSTEM
+    assert "not a change" in compose_mod._SYSTEM and "empty string" in compose_mod._SYSTEM
 
 
 def _sentences(n, words_each=10):
@@ -219,7 +233,7 @@ def test_prompt_gives_each_section_a_cap():
 
 
 def test_writer_is_told_how_to_treat_a_commitment_with_no_amount():
-    assert "no amount" in compose_mod._SYSTEM and "sized commitments only" in compose_mod._SYSTEM
+    assert "no amount" in compose_mod._SYSTEM and '"sized" commitments only' in compose_mod._SYSTEM
 
 
 def test_writer_is_told_not_to_date_a_figure_whose_date_is_unknown():
@@ -227,7 +241,16 @@ def test_writer_is_told_not_to_date_a_figure_whose_date_is_unknown():
 
 
 def test_writer_is_told_what_to_do_with_no_total_fund_row():
-    assert "no total-fund return for the period" in compose_mod._SYSTEM
+    assert "Never present an asset class's" in compose_mod._SYSTEM
+
+
+def test_writer_is_told_never_to_say_what_is_missing():
+    s = compose_mod._SYSTEM
+    assert "Never say what is missing" in s and "None recorded" not in s and "undisclosed" in s
+
+
+def test_writer_is_told_to_carry_the_documents_view_of_performance():
+    assert '"commentary"' in compose_mod._SYSTEM
 
 
 # --- final review, 2026-12-10 ------------------------------------------------
@@ -250,3 +273,7 @@ def test_a_trimmed_note_is_checked_for_figures_again(monkeypatch):
     monkeypatch.setattr(compose_mod, "write_sections", fake)
     r = compose(None, dossier())
     assert r.trimmed > 0 and len(seen) >= 4          # each attempt, the gate, and after the trim
+
+
+def test_writer_is_told_commentary_figures_are_not_usable():
+    assert "take the view, not the number" in compose_mod._SYSTEM

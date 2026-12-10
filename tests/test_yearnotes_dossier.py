@@ -42,7 +42,7 @@ def test_dossier_is_json_serialisable(session):
 def test_empty_plan_gives_empty_sections_not_an_error(session):
     plans(session, "fdny_pension")
     d = build_dossier(session, "fdny_pension", RUN)
-    assert d["performance"] == {"as_of": None, "rows": []}
+    assert d["performance"] == {"as_of": None, "rows": [], "commentary": []}
     assert d["investments"] == {"as_of": None, "rows": [], "totals": {}}
     assert d["ips"] == {"as_of": None, "items": [], "new_versions": []}
     assert d["staffing"] == {"as_of": None, "items": []} == d["other"]
@@ -141,3 +141,24 @@ def test_performance_as_of_ignores_figures_whose_date_is_only_a_meeting_date():
     assert performance_as_of(rows) == "2026-07-31"
     assert performance_as_of(rows[1:]) == "2026-09-23"
     assert performance_as_of([]) is None
+
+
+def test_performance_commentary_keeps_views_and_drops_labels(session):
+    """A summary's note on a figure is often just the benchmark's name. Only a
+    note that says how something did, or why, is carried to the writer."""
+    import json
+    from database import Summary
+    plans(session, "nystrs")
+    d1 = doc(session, "nystrs", "oct.pdf", doc_type="minutes", meeting=date(2026, 10, 28))
+    session.add(Summary(document_id=d1.id, performance_data=json.dumps([
+        {"asset_class": "Total CRE Equity Portfolio", "period": "1 Year", "return_pct": 0.3,
+         "benchmark_pct": 4.1, "note": "Underperformed NCREIF-ODCE; driven by office exposure"},
+        {"asset_class": "Total Fund", "period": "1 Month", "return_pct": 0.6, "note": "Policy Benchmark"},
+        {"asset_class": "Total Fund", "period": "FY2026", "return_pct": None,
+         "note": "FY2026 return not finalized at time of report"},
+        {"asset_class": "PE", "period": "1 Year", "return_pct": 8.2, "note": None}])))
+    session.commit()
+    c = build_dossier(session, "nystrs", RUN)["performance"]["commentary"]
+    assert c == [{"asset_class": "Total CRE Equity Portfolio", "period": "1 Year", "return_pct": 0.3,
+                  "benchmark_pct": 4.1, "date": "2026-10-28", "document_id": d1.id,
+                  "note": "Underperformed NCREIF-ODCE; driven by office exposure"}]

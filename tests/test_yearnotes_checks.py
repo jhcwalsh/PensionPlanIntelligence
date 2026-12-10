@@ -103,3 +103,12 @@ def test_a_month_does_not_hide_the_figure_after_it():
     assert unmatched("In June 8.1% was lost; in March 1,200 members joined.", {}) == ["8.1%", "1,200"]
     assert unmatched("It may 25 million reasons.", {}) == ["25 million"]
     assert unmatched("On June 30, 2026 and March 3 and 29 July.", {}) == []
+
+
+def test_commentary_lends_its_view_but_not_its_figures():
+    """A summary's note said the Fire fund "outperformed" on 15.74%: the benchmark's
+    figure. The writer may carry the view; a figure must still be in the rows."""
+    d = {"performance": {"rows": [{"return_pct": 13.98}],
+                         "commentary": [{"return_pct": 15.74, "note": "Outperformed by 207 basis points"}]}}
+    assert unmatched("It returned 13.98%.", d) == []
+    assert unmatched("It returned 15.74%, ahead by 207 basis points.", d) == ["15.74%", "207 basis points"]

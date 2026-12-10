@@ -67,7 +67,9 @@ _NEAR = 30
 # ...or directly after it, as the figure's own unit: "0.31 points behind".
 _DOWN_AFTER = re.compile(r"\s*(?:percentage\s+)?(?:points?|pts?)?\s*(?:behind|below|lower|short)\b", re.I)
 # Keys whose digits are identifiers or addresses, not facts the note may state.
-_ID_KEYS = {"document_id", "document_ids", "id", "filename", "url"}
+# "commentary" is a summary's gloss on a figure: useful for its view, but its
+# own numbers are unchecked and sometimes the benchmark's, so they support nothing.
+_ID_KEYS = {"document_id", "document_ids", "id", "filename", "url", "commentary"}
 
 
 @dataclass(frozen=True)

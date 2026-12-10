@@ -7,9 +7,11 @@ out here rather than left to the writer.
 """
 from __future__ import annotations
 
+import json
+import re
 from datetime import date
 
-from database import CafrExtract, Document, IpsDocument, Plan, as_utc
+from database import CafrExtract, Document, IpsDocument, Plan, Summary, as_utc
 
 from . import commitments, facts, performance, sources
 from .commitments import CLASS_LABELS
@@ -17,6 +19,40 @@ from .commitments import CLASS_LABELS
 
 def _iso(d) -> str | None:
     return d.isoformat() if d else None
+
+
+# A summary's note on a figure is usually the benchmark's name. These words
+# mark one that says how something did or why, which is what a reader wants.
+_VIEW = re.compile(
+    r"outperform|underperform|out-perform|under-perform|driven|drove|drag|detract|contribut|"
+    r"lagg|led by|strong|weak|headwind|tailwind|due to|because|impact|concern|watch|"
+    r"exceed|trail|ahead of|behind|beat|missed|offset|benefit|hurt|rebound|recover", re.I)
+_NOT_A_VIEW = re.compile(r"not (?:yet )?(?:finali[sz]ed|available|provided|included|reported)|"
+                         r"no specific|not disclosed", re.I)
+_MAX_COMMENTARY = 24
+
+
+def _commentary(session, docs) -> list[dict]:
+    """What the documents say about performance, newest first."""
+    when = {d.id: sources.doc_date(d) for d in docs}
+    out = []
+    if not when:
+        return out
+    for doc_id, payload in (session.query(Summary.document_id, Summary.performance_data)
+                            .filter(Summary.document_id.in_(list(when)))):
+        try:
+            items = json.loads(payload or "[]")
+        except ValueError:
+            continue
+        for it in items if isinstance(items, list) else []:
+            note = it.get("note") if isinstance(it, dict) else None
+            if not isinstance(note, str) or not _VIEW.search(note) or _NOT_A_VIEW.search(note):
+                continue
+            out.append({"asset_class": it.get("asset_class"), "period": it.get("period"),
+                        "return_pct": it.get("return_pct"), "benchmark_pct": it.get("benchmark_pct"),
+                        "date": _iso(when[doc_id]), "document_id": doc_id, "note": note.strip()})
+    out.sort(key=lambda c: (c["date"] or "", c["document_id"]), reverse=True)
+    return out[:_MAX_COMMENTARY]
 
 
 def performance_as_of(rows) -> str | None:
@@ -80,6 +116,7 @@ def build_dossier(session, plan_id: str, run_date: date) -> dict:
                        default=None)
 
     used = {r["document_id"] for r in perf if r["document_id"]}
+    used |= {c["document_id"] for c in _commentary(session, sset.docs)}
     used |= {i for r in invest for i in r["document_ids"]}
     used |= {i["document_id"] for i in items}
     if annual and annual["returns"] and annual_doc_id:
@@ -95,7 +132,8 @@ def build_dossier(session, plan_id: str, run_date: date) -> dict:
                    "earliest_source": _iso(min(doc_dates)) if doc_dates else None},
         "performance": {
             "as_of": performance_as_of(perf),
-            "rows": [{**r, "as_of": _iso(r["as_of"])} for r in perf]},
+            "rows": [{**r, "as_of": _iso(r["as_of"])} for r in perf],
+            "commentary": _commentary(session, sset.docs)},
         "investments": {
             "as_of": _newest(r["date"] for r in invest),
             "rows": [{**r, "asset_class": CLASS_LABELS[r["asset_class"]],
