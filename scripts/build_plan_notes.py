@@ -62,6 +62,8 @@ def _parser() -> argparse.ArgumentParser:
                     help="run date, YYYY-MM-DD (default today); the note covers the 12 months to it")
     ap.add_argument("--out", type=Path, default=output.OUT_DIR,
                     help="folder for the notes (default plan_notes)")
+    ap.add_argument("--render", action="store_true",
+                    help="rebuild each PDF from its saved note; no model calls, nothing spent")
     ap.add_argument("--refresh", action="store_true",
                     help="first bring these plans' inputs up to date")
     return ap
@@ -92,6 +94,21 @@ def main(argv: list[str] | None = None) -> int:
         if unknown:
             print(f"Unknown plan id: {', '.join(unknown)}")
             return 2
+
+        if args.render:
+            missing = 0
+            for plan_id in args.plan_ids:
+                md_path = Path(args.out) / f"{plan_id}_{run_date.isoformat()}.md"
+                if not md_path.exists():
+                    print(f"{plan_id}: no saved note at {md_path}")
+                    missing += 1
+                    continue
+                markdown = md_path.read_text(encoding="utf-8")
+                d = dossier.build_dossier(session, plan_id, run_date)
+                _, pdf_path = output.save(plan_id, run_date, compose.title(d), markdown, args.out,
+                                          dossier=d, texts=compose.sections_from_markdown(markdown))
+                print(f"{plan_id}: rendered {pdf_path}")
+            return 1 if missing else 0
 
         fetch_ids: list[str] = []
         if args.refresh:

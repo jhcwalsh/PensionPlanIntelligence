@@ -74,7 +74,8 @@ _DOWN_AFTER = re.compile(r"[\s-]*(?:percentage[\s-]+)?(?:points?|pts?)?\s*"
 # Keys whose digits are identifiers or addresses, not facts the note may state.
 # "commentary" is a summary's gloss on a figure: useful for its view, but its
 # own numbers are unchecked and sometimes the benchmark's, so they support nothing.
-_ID_KEYS = {"document_id", "document_ids", "id", "filename", "url", "commentary"}
+_ID_KEYS = {"document_id", "document_ids", "id", "filename", "url", "commentary",
+            "period_label", "source_label", "period"}      # labels: "as of 7/31/26", "Russell 3000"
 
 
 @dataclass(frozen=True)

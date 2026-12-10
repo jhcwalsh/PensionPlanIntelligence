@@ -84,3 +84,53 @@ def test_save_uses_the_designed_pdf_when_given_the_dossier(tmp_path):
                           dossier=full(), texts=TEXTS)
     with fitz.open(out) as doc:
         assert "Year in review" in doc[0].get_text()
+
+
+def test_performance_table_drops_stale_rows_and_names_every_class():
+    d = full()
+    d["performance"]["rows"].append({"asset_class": "public_equity_global", "horizon": "annual",
+                                     "return_pct": 14.5, "benchmark_pct": None, "as_of": "2025-12-31",
+                                     "date_known": True, "document_id": 1})
+    assert "Global equity" not in [r[0] for r in pdf.performance_table(d)]    # seven months behind
+    for key in ("hedge_funds_absolute_return", "real_assets_infrastructure", "fixed_income_credit",
+                "public_equity_non_us", "private_credit"):
+        assert "_" not in pdf.class_name(key) and pdf.class_name(key)[0].isupper()
+    assert pdf.class_name("hedge_funds_absolute_return") == "Hedge funds"
+
+
+def test_prose_is_read_back_out_of_a_saved_note():
+    from yearnotes.compose import assemble, sections_from_markdown, sources_block
+    d = full()
+    md = assemble(d, TEXTS) + "\n" + sources_block(d)
+    assert sections_from_markdown(md) == TEXTS
+
+
+def test_render_flag_rebuilds_the_pdf_from_the_saved_note_without_a_model(session, tmp_path, monkeypatch):
+    """A layout change should not mean paying to rewrite a note that has not changed."""
+    from scripts.build_plan_notes import main
+    from tests.yearnotes_helpers import plans
+    from yearnotes.compose import assemble
+    plans(session, "nystrs", "fdny_pension")
+    monkeypatch.setattr("summarizer._get_client", lambda: (_ for _ in ()).throw(AssertionError("paid")))
+    d = full()
+    d["investments"] = {"as_of": None, "rows": [], "totals": {}}
+    d["other"] = {"as_of": None, "items": []}
+    monkeypatch.setattr("yearnotes.dossier.build_dossier", lambda s, p, r: d)
+    (tmp_path / "nystrs_2026-12-09.md").write_text(
+        assemble(d, {"performance": "Kept prose about performance."}), encoding="utf-8")
+    assert main(["nystrs", "fdny_pension", "--render", "--out", str(tmp_path), "--date", "2026-12-09"]) == 1
+    with fitz.open(tmp_path / "nystrs_2026-12-09.pdf") as doc:
+        assert "Kept prose about performance." in doc[0].get_text().replace("\n", " ")
+    assert not (tmp_path / "fdny_pension_2026-12-09.pdf").exists()       # no saved note: nothing to render
+
+
+def test_performance_table_names_a_row_as_its_document_did():
+    d = full()
+    d["performance"]["rows"].append({"asset_class": "public_equity_non_us", "horizon": "annual",
+                                     "return_pct": 36.86, "benchmark_pct": None, "as_of": "2026-07-31",
+                                     "date_known": True, "document_id": 1,
+                                     "source_label": "NYCERS-TOTAL EMERGING MARKETS"})
+    names = [r[0] for r in pdf.performance_table(d)]
+    assert "Emerging markets" in names and "Non-US equity" not in names
+    assert pdf.row_name({"asset_class": "private_equity", "source_label": "Private Equity"}) == "Private equity"
+    assert pdf.row_name({"asset_class": "total", "source_label": "TOTAL FIRE"}) == "Total fund"

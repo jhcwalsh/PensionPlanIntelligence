@@ -99,6 +99,31 @@ def _commentary(session, docs) -> list[dict]:
     return out[:_MAX_COMMENTARY]
 
 
+def _label_checked(session, rows: list[dict]) -> tuple[list[dict], int]:
+    """Keep an asset-class row only if its document prints the figure beside its label.
+
+    Total-fund rows are left alone: they come from the Comptroller's monthly
+    table or the horizon table and were checked by hand, and "Total Fund" is
+    not what a document calls itself ("TOTAL FIRE"). Rows from the horizon
+    table carry no label and cannot be checked this way.
+    """
+    texts: dict[int, str] = {}
+    kept, dropped = [], 0
+    for r in rows:
+        label, doc_id = r.get("source_label"), r.get("document_id")
+        if r["asset_class"] == "total" or not label or not doc_id:
+            kept.append(r)
+            continue
+        if doc_id not in texts:        # one column, one document: the largest rows we hold
+            texts[doc_id] = (session.query(Document.extracted_text)
+                             .filter(Document.id == doc_id).scalar()) or ""
+        if performance.printed_near_label(label, r["return_pct"], texts[doc_id]):
+            kept.append(r)
+        else:
+            dropped += 1
+    return kept, dropped
+
+
 def shown_text(item: dict) -> str:
     """What the writer is shown for a fact: its paraphrase, or its quote.
 
@@ -155,6 +180,7 @@ def build_dossier(session, plan_id: str, run_date: date) -> dict:
     board = [d for d in sset.docs if sources.is_board_material(d)]
 
     perf = performance.performance_rows(session, plan_id, sset, start)
+    perf, unverified = _label_checked(session, perf)
     invest = commitments.new_commitments(session, plan_id, start, end)
     items = facts.facts_for(session, board)
     versions = _ips_versions(session, plan_id, start, end)
@@ -200,7 +226,7 @@ def build_dossier(session, plan_id: str, run_date: date) -> dict:
         "other": section("other"),
         "annual_report": annual,
         "counts": {"documents": len(sset.docs), "board_documents": len(board),
-                   "unplaced": len(sset.unplaced),
+                   "unplaced": len(sset.unplaced), "unverified_rows": unverified,
                    "unread": len(facts.pending(session, board))},
         "sources": [{"document_id": d.id, "date": _iso(sources.doc_date(d)),
                      "filename": d.filename, "url": d.url} for d in source_docs],

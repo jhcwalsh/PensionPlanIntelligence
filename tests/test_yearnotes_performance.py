@@ -244,3 +244,89 @@ def test_genuine_total_fund_labels_are_kept():
                   "Total Fund (Net of Fees)", "Total System", "Total Portfolio Composite"):
         assert not names_another_class(label), label
     assert names_another_class("Total Real Assets") and names_another_class("Total Fixed Income")
+
+
+# --- found tracing the notes to their sources, 2026-12-10 --------------------
+
+SEGMENTS = {"Emerging Markets": {"canonical": "public_equity_non_us"},
+            "World ex-USA": {"canonical": "public_equity_non_us"},
+            "Total Fund": {"canonical": "total"}}
+
+
+def test_a_row_keeps_the_name_its_document_gave_it(session):
+    """NYCERS's note said "non-US equity gained 36.86%". That was its emerging
+    markets composite, filed under the broader class by the shared mapping."""
+    report = doc(session, COMP, FIRE_REPORT, doc_type="performance")
+    summarise(session, report, [item(36.86, asset_class="Emerging Markets", period="1 Year")])
+    sset = sources.source_documents(session, "fdny_pension", START, RUN)
+    rows = performance_rows(session, "fdny_pension", sset, START, class_map=SEGMENTS)
+    assert rows[0]["asset_class"] == "public_equity_non_us" and rows[0]["source_label"] == "Emerging Markets"
+
+
+def test_the_broad_composite_beats_a_segment_in_the_same_report(session):
+    report = doc(session, COMP, FIRE_REPORT, doc_type="performance")
+    summarise(session, report, [item(18.43, asset_class="World ex-USA", period="1 Year"),
+                                item(36.86, asset_class="Emerging Markets", period="1 Year")])
+    sset = sources.source_documents(session, "fdny_pension", START, RUN)
+    rows = performance_rows(session, "fdny_pension", sset, START, class_map=SEGMENTS)
+    assert [(r["source_label"], r["return_pct"]) for r in rows] == [("World ex-USA", 18.43)]
+
+
+def test_segment_labels():
+    from yearnotes.performance import is_segment
+    for label in ("Emerging Markets", "POLICE-EMERGING MARKETS PASSIVE - GROSS", "US Small Cap",
+                  "Domestic Passive", "Russell 1000 Growth", "International Active", "Developed Growth"):
+        assert is_segment(label), label
+    for label in ("Domestic Equity", "World ex-USA", "Private Equity", "FIRE-TOTAL DOMESTIC EQUITY",
+                  "Hedge Funds", "Infrastructure", "Total Fund"):
+        assert not is_segment(label), label
+
+
+def test_printed_near_label():
+    from yearnotes.performance import printed_near_label
+    table = ("ASSET CLASS SUMMARY FIRE-TOTAL DOMESTIC EQUITY 7,052.27 28.37 (0.06) 4.85 20.78 18.17 "
+             "FIRE-TOTAL WORLD ex-USA 2,214.80 8.91 3.10 6.12 22.19 13.73 "
+             "FIRE-TOTAL PRIVATE REAL ESTATE 1,521.42 6.12 0.63 (1.20) 4.17")
+    assert printed_near_label("Domestic Equity", 20.78, table)
+    assert printed_near_label("Private Real Estate", -1.2, table)        # printed as (1.20)
+    assert printed_near_label("World ex-USA", 22.2, table)               # the summary rounded it
+    assert not printed_near_label("Emerging Markets", 22.19, table)      # the number, another label
+    assert not printed_near_label("Domestic Equity", 99.9, table)        # the label, no such number
+    assert not printed_near_label("Domestic Equity", 4.17, "DOMESTIC EQUITY " + "x " * 400 + "4.17")
+
+
+def test_an_index_or_a_date_column_is_not_a_return(session):
+    """NYCERS's US equity was the S&P 500's own return, and one "since inception"
+    figure was read from a column of inception dates."""
+    report = doc(session, COMP, FIRE_REPORT, doc_type="performance")
+    summarise(session, report, [
+        item(22.32, asset_class="S&P 500", period="1 Year"),
+        item(7.22, asset_class="Opportunistic Fixed Income", period="Inception Date"),
+        item(20.78, asset_class="Domestic Equity", period="1 Year")])
+    sset = sources.source_documents(session, "fdny_pension", START, RUN)
+    mapping = {k: {"canonical": "public_equity_us"} for k in ("S&P 500", "Domestic Equity")}
+    mapping["Opportunistic Fixed Income"] = {"canonical": "fixed_income_credit"}
+    rows = performance_rows(session, "fdny_pension", sset, START, class_map=mapping)
+    assert [(r["source_label"], r["return_pct"]) for r in rows] == [("Domestic Equity", 20.78)]
+
+
+def test_a_number_on_the_benchmarks_line_or_the_next_row_is_not_the_funds():
+    """Police "credit 8.8%" was its benchmark blend's return, printed on the line below."""
+    from yearnotes.performance import printed_near_label
+    table = ("POLICE-TOTAL OPPORTUNISTIC FIXED $3,412 5.49 0.89 0.73 7.30 7.37 10/01/2007 "
+             "Opportunistic Fixed Income JPMGHY / CSFB 50/50 Blend Plus 200 0.74 2.38 8.80 7.21 10/01/2007")
+    assert not printed_near_label("Opportunistic Fixed Income", 8.8, table)
+    rows = ("FIRE-TOTAL PRIVATE EQUITY 2,103.61 8.97 9.69 6.08 Apr-01-04 "
+            "FIRE-TOTAL PRIVATE REAL ESTATE 1,455.62 6.21 4.17 (1.03) Apr-01-04")
+    assert printed_near_label("Private Equity", 9.69, rows)
+    assert not printed_near_label("Private Equity", 4.17, rows)          # the next row's figure
+
+
+def test_a_table_row_is_dated_by_its_label_when_the_label_has_a_date(session):
+    plans(session, "nystrs")
+    session.add(PlanAssetClassHorizon(
+        plan_id="nystrs", asset_class="private_equity", horizon_key="annual", return_pct=13.6,
+        as_of_date=date(2026, 10, 28), period_end="2026Q2", source="board_doc",
+        period_label="1 Year (ended 6/30/26)"))
+    session.commit()
+    assert rows_for(session, "nystrs")[0]["as_of"] == date(2026, 6, 30)

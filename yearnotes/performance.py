@@ -81,6 +81,71 @@ def names_another_class(label: str | None) -> bool:
     return bool(_OTHER_CLASS.search(label))
 
 
+# A slice of an asset class, not the class: "Emerging Markets" is filed under
+# non-US equity by the shared mapping, and NYCERS's note called its 36.86%
+# the non-US return. A slice loses to the broad composite, and keeps its name.
+_SEGMENT = re.compile(
+    r"\b(emerging|frontier|developed|small|mid|large|micro|passive|active|growth|value|"
+    r"index|enhanced|russell|msci|s&p|top\s?\d+)\b", re.I)
+
+
+def is_segment(label: str | None) -> bool:
+    return bool(_SEGMENT.search(label or ""))
+
+
+# A benchmark's own return, filed as the fund's: NYCERS's "US equity" was the S&P 500.
+_INDEX = re.compile(r"S&P|\bRussell\s+\d|\bMSCI\b|\bFTSE\b|\bBloomberg\b|\bNCREIF\b|\bHFRI\b|"
+                    r"\bCPI\b|\bTreasury\b|\bT-?Bills?\b|\bbenchmark\b|\bindex\b", re.I)
+_LABEL_STOP = {"total", "the", "fund", "portfolio", "of", "and", "nyc", "net", "gross", "program"}
+_NUMBER = re.compile(r"\(?[-−]?\d[\d,]*\.\d+\)?")
+_REACH = 320
+_BENCHMARK_LINE = re.compile(r"\b(?:blend|index|benchmark|custom|russell|msci|s&p|ftse|"
+                             r"bloomberg|ncreif|hfri|plus\s+\d+)\b")
+_ROW_END = re.compile(r"\b(?:[a-z]{3}-\d{2}-\d{2}|\d{2}/\d{2}/\d{4})\b")
+
+
+def is_index(label: str | None) -> bool:
+    return bool(_INDEX.search(label or ""))
+
+
+def printed_near_label(label: str, value: float, text: str, reach: int = _REACH) -> bool:
+    """Whether the document prints this number within reach after this label.
+
+    The second line of defence behind the number check, which cannot see a
+    figure filed under the wrong name. The summary may have rounded, so a
+    printed 22.19 supports 22.2. Sign is ignored: tables print (1.20).
+    """
+    words = [w.lower() for w in re.findall(r"[A-Za-z]{2,}", label or "")
+             if w.lower() not in _LABEL_STOP]
+    if not words:
+        return False
+    shown = repr(abs(float(value)))
+    decimals = len(shown.split(".")[1]) if "." in shown else 0
+    target = round(abs(float(value)), decimals)
+    low = text.lower()
+    # The label's words in order, as a phrase: "private ... equity" must not
+    # be pieced together from two neighbouring rows.
+    phrase = re.compile(r"\W{0,12}".join(re.escape(w) for w in words))
+    for seen, found in enumerate(phrase.finditer(low)):
+        if seen >= 4000:
+            break
+        pos = found.end()
+        # A benchmark's line repeats the composite's name ("Opportunistic Fixed
+        # Income JPMGHY / CSFB 50/50 Blend"), and a table row ends at its
+        # inception date: past either, the numbers are someone else's.
+        if _BENCHMARK_LINE.search(low, pos, pos + 90):
+            continue
+        row_end = _ROW_END.search(low, pos, pos + reach)
+        for m in _NUMBER.finditer(low, pos, row_end.start() if row_end else pos + reach):
+            try:
+                n = abs(float(re.sub(r"[^\d.]", "", m.group(0))))
+            except ValueError:
+                continue
+            if round(n, decimals) == target:
+                return True
+    return False
+
+
 def _items(payload) -> list[dict]:
     try:
         items = json.loads(payload or "[]")
@@ -142,6 +207,10 @@ def _rows_from_payload(payload, class_map, as_of: date, doc_id: int, kind: str,
             continue
         if asset_class == "total" and names_another_class(it.get("asset_class")):
             continue
+        if asset_class != "total" and is_index(it.get("asset_class")):
+            continue                               # the index's return, not the fund's
+        if re.fullmatch(r"\s*inception\s+date\s*", period, re.I):
+            continue                               # a column of dates, read as a return
         bench = _as_float(it.get("benchmark_pct"))
         rows.append({
             "asset_class": asset_class,
@@ -150,6 +219,7 @@ def _rows_from_payload(payload, class_map, as_of: date, doc_id: int, kind: str,
             "benchmark_pct": bench,
             "gap_pct": None if bench is None else round(ret - bench, 2),
             "period_label": period[:64] or None,
+            "source_label": (it.get("asset_class") or "").strip()[:64] or None,
             # A meeting pack reports a quarter that ended months before the
             # meeting; where the label says when, believe the label.
             "as_of": label_date(period) or as_of,
@@ -194,7 +264,8 @@ def _table_rows(session, plan_id: str, start: date) -> list[dict]:
         "benchmark_pct": None,
         "gap_pct": None,
         "period_label": r.period_label,
-        "as_of": r.as_of_date,
+        "source_label": None,
+        "as_of": label_date(r.period_label) or r.as_of_date,
         "date_known": True,
         "document_id": r.document_id,
         "_kind": "summary",
@@ -202,7 +273,7 @@ def _table_rows(session, plan_id: str, start: date) -> list[dict]:
 
 
 def _rank(r: dict) -> tuple:
-    return (r["date_known"], r["as_of"], _RANK[r["_kind"]])
+    return (r["date_known"], r["as_of"], not is_segment(r["source_label"]), _RANK[r["_kind"]])
 
 
 def performance_rows(session, plan_id: str, source_set, start: date,

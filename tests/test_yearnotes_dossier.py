@@ -47,7 +47,7 @@ def test_empty_plan_gives_empty_sections_not_an_error(session):
     assert d["ips"] == {"as_of": None, "items": [], "new_versions": []}
     assert d["staffing"] == {"as_of": None, "items": []} == d["other"]
     assert d["annual_report"] is None and d["sources"] == []
-    assert d["counts"] == {"documents": 0, "board_documents": 0, "unplaced": 0, "unread": 0}
+    assert d["counts"] == {"documents": 0, "board_documents": 0, "unplaced": 0, "unverified_rows": 0, "unread": 0}
     assert d["window"]["earliest_source"] is None
 
 
@@ -108,7 +108,7 @@ def test_unread_counts_documents_without_a_fact_read(session):
     doc(session, "nystrs", "acfr.pdf", doc_type="cafr", meeting=date(2026, 10, 12))
     read(session, [a])
     assert build_dossier(session, "nystrs", RUN)["counts"] == {
-        "documents": 3, "board_documents": 2, "unplaced": 0, "unread": 1}
+        "documents": 3, "board_documents": 2, "unplaced": 0, "unverified_rows": 0, "unread": 1}
 
 
 def test_city_fund_counts_unplaced_comptroller_documents(session):
@@ -208,3 +208,25 @@ def test_commentary_that_cannot_be_trusted_is_dropped(session):
     session.commit()
     c = build_dossier(session, "nystrs", RUN)["performance"]["commentary"]
     assert [(x["asset_class"], x["note"]) for x in c] == [("Private Equity", "Outperformed, driven by buyouts")]
+
+
+def test_an_asset_class_figure_not_printed_beside_its_label_is_left_out(session):
+    """The number check cannot see a figure filed under the wrong name. This can:
+    a row is kept only if its document prints the number next to the label."""
+    import json
+    from database import Summary
+    from tests.yearnotes_helpers import FIRE_REPORT
+    text = ("FIRE-TOTAL FIRE 24,860.90 100.00 0.15 2.77 13.56 10.75 " + "filler " * 80 +
+            "FIRE-TOTAL DOMESTIC EQUITY 7,052.27 20.78 18.17 " + "filler " * 80 +
+            "FIRE-TOTAL EMERGING MARKETS 500.00 36.86 ")
+    report = doc(session, "nycrs_comptroller", FIRE_REPORT, doc_type="performance", text=text)
+    session.add(Summary(document_id=report.id, performance_data=json.dumps([
+        {"asset_class": "Total Fund", "period": "1 Year", "return_pct": 13.56},
+        {"asset_class": "Domestic Equity", "period": "1 Year", "return_pct": 20.78},
+        {"asset_class": "Private Equity", "period": "1 Year", "return_pct": 36.86}])))
+    session.commit()
+    plans(session, "fdny_pension")
+    d = build_dossier(session, "fdny_pension", RUN)
+    assert [(r["asset_class"], r["return_pct"]) for r in d["performance"]["rows"]] == [
+        ("total", 13.56), ("public_equity_us", 20.78)]
+    assert d["counts"]["unverified_rows"] == 1

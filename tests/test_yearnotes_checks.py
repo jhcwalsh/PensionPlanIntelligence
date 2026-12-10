@@ -127,3 +127,9 @@ def test_an_index_name_is_not_a_figure():
               "Russell 1000 Growth", "Wilshire 5000", "the Bloomberg U.S. Aggregate"):
         assert unmatched(f"It lagged {s} over the period.", {}) == [], s
     assert unmatched("It lagged the Russell 3000 by 300 bps.", {}) == ["300 bps"]
+
+
+def test_labels_and_periods_support_no_figure():
+    d = {"performance": {"rows": [{"return_pct": 12.3, "period_label": "1 Year (as of 7/31/26)",
+                                   "source_label": "Russell 3000 Composite", "period": "FY 26"}]}}
+    assert unmatched("It held 26 funds, 31 managers and 3,000 names.", d) == ["26", "31", "3,000"]

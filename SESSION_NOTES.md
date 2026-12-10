@@ -16,6 +16,7 @@
 - James's follow-up: sections with nothing in them are now left out (no 'None recorded' lines, no 'not available' wording), and the note carries the documents' own view of performance from the summaries' per-figure notes. Those notes' figures are not trusted: only the view is used.
 - New designed PDF (yearnotes/pdf.py): header band, key-figure tiles, one-year return and commitments tables beside the prose, sources in small print; one to two pages. Refused drafts are now kept in plan_notes/rejected/ (git-ignored). Commentary reaches the writer with its figures stripped; a fact is shown as its verified quote when its paraphrase carries a figure the quote lacks; gaps are signless however phrased.
 - Index names ('Russell 3000') are no longer read as figures. Commentary on the total fund is dropped (its standing is read off the checked rows) and so is any view its own return and benchmark contradict: a summary had swapped the two and the Fire draft said the fund 'outperformed'.
+- Traced every figure to source text (yearnotes/trace.py) and audited each performance row. Found and guarded: an emerging-markets composite reported as non-US equity, the S&P 500's own return as US equity, a benchmark blend's return as credit, an 'Inception Date' column read as a return. An asset-class figure is now used only if its document prints it beside its own label; rows carry that label. --render rebuilds PDFs free.
 
 **Why**
 - James chose: performance and commitments from data already extracted, one cached Haiku read per

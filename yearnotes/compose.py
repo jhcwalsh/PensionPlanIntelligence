@@ -65,6 +65,10 @@ Rules:
   report's total-fund figure and its fiscal year if there is one, otherwise
   go straight to the asset classes. Never present an asset class's or a
   programme's return as the fund's.
+  A row's "source_label" is what its document calls the thing measured.
+  Where that is narrower than the asset class ("Emerging Markets" filed
+  under public_equity_non_us, "Domestic Passive" under public_equity_us),
+  name it as the document does; never present a slice as the whole class.
   "commentary" holds what the documents themselves say about how the
   portfolio, an asset class or a manager performed and why. Where it gives
   a view (what drove a result, what lagged, what beat or missed its
@@ -140,6 +144,22 @@ def assemble(dossier: dict, texts: dict[str, str]) -> str:
             parts.append(f"*As of {_long(dossier[section]['as_of'])}*")
         parts.append(text)
     return "\n\n".join(p for p in parts if p) + "\n"
+
+
+def sections_from_markdown(markdown: str) -> dict[str, str]:
+    """The prose of each section of a saved note, to lay it out again unpaid."""
+    by_heading = {v: k for k, v in HEADINGS.items()}
+    out: dict[str, str] = {}
+    for block in re.split(r"^## ", markdown, flags=re.M)[1:]:
+        heading, _, body = block.partition("\n")
+        section = by_heading.get(heading.strip())
+        if section is None:
+            continue                     # Sources, or anything else
+        paras = [p.strip() for p in body.split("\n\n") if p.strip()]
+        paras = [p for p in paras if not re.fullmatch(r"\*As of [^*]+\*", p)]
+        if paras:
+            out[section] = "\n\n".join(paras)
+    return out
 
 
 def sources_block(dossier: dict) -> str:

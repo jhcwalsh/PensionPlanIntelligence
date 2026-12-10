@@ -12,6 +12,7 @@ is missing.
 from __future__ import annotations
 
 import io
+import re
 from datetime import date
 from xml.sax.saxutils import escape
 
@@ -44,11 +45,14 @@ CLASS_NAMES = {
     "total": "Total fund", "private_equity": "Private equity", "private_credit": "Private credit",
     "real_estate": "Real estate", "real_assets": "Real assets", "infrastructure": "Infrastructure",
     "real_assets_infrastructure": "Infrastructure", "hedge_funds": "Hedge funds",
+    "hedge_funds_absolute_return": "Hedge funds", "opportunistic_other": "Opportunistic",
+    "cash_short_term": "Cash",
     "public_equity_us": "US equity", "public_equity_non_us": "Non-US equity",
     "public_equity_global": "Global equity", "public_equity": "Public equity",
     "fixed_income_core": "Core fixed income", "fixed_income_credit": "Credit",
     "fixed_income": "Fixed income", "cash": "Cash",
 }
+_STALE_DAYS = 200
 # The order a reader looks for them in.
 _ORDER = list(CLASS_NAMES)
 
@@ -79,6 +83,18 @@ def _pct(value) -> str:
 
 def class_name(key: str) -> str:
     return CLASS_NAMES.get(key) or key.replace("_", " ").capitalize()
+
+
+def row_name(row: dict) -> str:
+    """What to call a performance row: the class, or the slice of it the document measured."""
+    from .performance import is_segment
+    label = row.get("source_label")
+    if row["asset_class"] == "total" or not label or not is_segment(label):
+        return class_name(row["asset_class"])
+    label = re.sub(r"^\w+-", "", label.strip())                       # "NYCERS-TOTAL ..."
+    label = re.sub(r"^total\s+", "", label, flags=re.I)
+    label = re.sub(r"\s+-\s+(?:gross|net)\b.*$", "", label, flags=re.I)
+    return label.lower().capitalize()[:30]
 
 
 def _money(millions: float) -> str:
@@ -125,9 +141,12 @@ def performance_table(dossier: dict) -> list[list[str]]:
     """One-year returns by asset class: name, return, benchmark, date to."""
     rows = [r for r in dossier["performance"]["rows"]
             if r["horizon"] == "annual" and r.get("date_known", True)]
+    # A row far behind the newest sits badly beside it in one table.
+    newest = max((date.fromisoformat(r["as_of"]) for r in rows), default=None)
+    rows = [r for r in rows if (newest - date.fromisoformat(r["as_of"])).days <= _STALE_DAYS]
     rows.sort(key=lambda r: (_ORDER.index(r["asset_class"]) if r["asset_class"] in _ORDER
                              else len(_ORDER), r["asset_class"]))
-    return [[class_name(r["asset_class"]), _pct(r["return_pct"]), _pct(r.get("benchmark_pct")),
+    return [[row_name(r), _pct(r["return_pct"]), _pct(r.get("benchmark_pct")),
              _day(r["as_of"], short=True)] for r in rows]
 
 
@@ -289,9 +308,9 @@ def render(dossier: dict, texts: dict[str, str], run_date: date) -> bytes:
         if section == "performance":
             rows = performance_table(dossier)
             if len(rows) >= 2:
-                width = 2.75 * inch
-                table = _grid(["1-year return", "Return", "Bench.", "To"], rows,
-                              [width * 0.38, width * 0.19, width * 0.19, width * 0.24])
+                width = 2.95 * inch
+                table = _grid(["1-year return", "Return", "Bench.", "Year to"], rows,
+                              [width * 0.34, width * 0.17, width * 0.17, width * 0.32])
         elif section == "investments":
             rows = commitments_table(dossier)
             if rows:
