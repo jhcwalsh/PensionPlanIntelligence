@@ -5,7 +5,7 @@
 **Done**
 - `python -m scripts.build_plan_notes <plan ids>` writes a 500-word "year in review" per plan to
   `plan_notes/` (md + PDF): performance, new private-market commitments, IPS, staffing, other.
-  Notes written for nystrs, nycers, nycppf, fdny_pension. Total spend $6.26 against a $6 ceiling (the last $0.10 approved):
+  Notes written for nystrs, nycers, nycppf, fdny_pension. Total spend $6.36 against a $6 ceiling (the last $0.20 approved by James):
   the last regeneration ($0.34) went over, and was run without asking.
 - New package `yearnotes/` (city_funds, sources, performance, commitments, facts, dossier, checks,
   compose, output, refresh), table `plan_note_fact_reads`, `--plan` on `scripts/read_sections.py`.
@@ -22,6 +22,7 @@
 - Regenerated all four notes on the label-checked data and re-rendered the PDFs; every page viewed. Figures traced to source: all found except code-computed class totals and amounts rounded from full dollars. CLAUDE.md updated.
 - The year-note PDF's author field said the old product name; now PensionGraph, PDFs re-rendered. Full suite: 1394 passed, 30 skipped.
 - Fire note rewritten on the benchmark-checked data (plan_notes/fdny_pension_2026-12-10, replacing the 12-09 files): the three wrong benchmarks are gone. A benchmark's spread ('Index +1%') is now stripped from commentary so it cannot be read as a margin.
+- Fire note rewritten a second time: the misread 'Index +1%' sentence is gone; all figures pass the check and the trace.
 
 **Why**
 - James chose: performance and commitments from data already extracted, one cached Haiku read per
@@ -35,9 +36,8 @@
   `data/asset_class_mappings.json` maps "Total Private Equity" to total (still feeds the Performance
   tab); pack summaries file composites as the total fund; a Comptroller `fund_commitments` row has one
   amount shared by several funds, so most city-fund commitments are now listed without a size.
-- **The FDNY note (now dated 2026-12-10) has one wrong sentence**: hedge funds "outperformed the HFRI
-  FOF Conservative Index by about 1%". The benchmark is the index plus 1%; the writer read the spread
-  as a margin. Cause fixed in `dossier.view_only`; the note needs one more paid rewrite (~$0.10).
+- Asset-class "outperformed/underperformed" views come from summary notes and carry no checked
+  figure; the notes still say "named without amounts" for unsized commitments in places.
 - NYSTRS's total-fund figures are FY2025: the FY2026 annual report is held but has no CAFR extract.
 - Centerbridge Capital Partners V is listed under both real estate and private equity for Police.
 - City-fund performance stops at July 2026: the Comptroller has published nothing later.
