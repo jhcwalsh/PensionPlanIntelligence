@@ -411,6 +411,51 @@ Board material excludes CAFRs, IPS documents and actuarial valuations, as in
 `queries.aum_coverage`. It reads plan ids and dates only. The page alerts but
 sends nothing; an email alert would be a separate job.
 
+### Plan year notes (`yearnotes/`), added 2026-12-09
+
+A note of 500 words or fewer per plan on the last twelve months: performance,
+new private-market commitments, IPS changes, staffing, other developments.
+Started with NYSTRS, NYCERS, NYCPPF and FDNY. Spec:
+`docs/superpowers/specs/2026-12-09-plan-year-notes-design.md`.
+
+```bash
+python -m scripts.build_plan_notes nystrs nycers            # dry run: counts and a price, nothing spent
+python -m scripts.build_plan_notes nystrs --refresh         # also fetch and extract first (free)
+python -m scripts.build_plan_notes nystrs --refresh --approve --budget 3
+```
+
+- **Nothing is paid for without `--approve`**, and `--budget` (default $5) is a
+  hard stop. The first run of four plans cost about $4.90, two thirds of it the
+  one-off Haiku read of each board document for IPS, staffing and other facts.
+  Those reads are cached in `plan_note_fact_reads` by document and prompt hash,
+  so a re-run pays only for new documents and the Sonnet write (~$0.05 a note).
+  **Editing `yearnotes/facts.py` `_SYSTEM` re-reads every document.**
+- Output is `plan_notes/<plan>_<date>.md` and `.pdf`. A note is saved only if
+  every figure in it is found in the dossier it was written from
+  (`yearnotes/checks.py`) and it is within 500 words. A note that is only too
+  long after one retry has closing sentences cut by code; a note with an
+  unsupported figure after one retry is refused.
+- **The number check proves a figure came from our data, not that the data is
+  right.** The first run passed the check with three wrong figures, each an
+  upstream mislabel, found only by reading the notes against the PDFs. Read a
+  new plan's first note against its sources before passing it on.
+- **The four New York City funds are filed under `nycrs_comptroller`** and told
+  apart only by filename (`data/comptroller_fund_tokens.json`).
+  `plan_asset_class_horizon` merges all five funds, so a city fund's
+  performance is read document by document instead. The Comptroller's monthly
+  report is the authority: a meeting-pack figure whose date is only the
+  meeting date never displaces it, and such a total-fund figure is dropped.
+  The report's filename month is the meeting month; its data is two months
+  older, and the Comptroller skips months (none for 03, 04, 08 or 10-12 2026).
+- **A city fund's commitment amounts are mostly blank, on purpose.** A
+  `fund_commitments` row has one amount, and nearly half the Comptroller's rows
+  are found in several funds' documents, so the amount is whichever fund's the
+  build met first. A fund keeps the amount only when its own document states it.
+- **`data/asset_class_mappings.json` files some programme totals as the total
+  fund** ("Total Private Equity" -> `total`). The notes drop a total row whose
+  source label names another class (`performance.names_another_class`); the
+  mapping itself is unfixed and still feeds the Performance tab.
+
 ## Conventions worth knowing
 
 - **Don't run `git add .`** — dozens of untracked scratch files at the repo root (`_cafr_*.json`, `*.log`, `data/known_plans.json.bak*`, screenshots, an empty stray `pension.db` at the repo root) are intentionally left out. Stage by name or path.

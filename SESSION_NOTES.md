@@ -1,50 +1,38 @@
 # Session notes
 
-## 2026-12-09 — Plan year notes: design and plan
+## 2026-12-09 — Plan year notes built; first four notes written
 
 **Done**
-- Designed a one-page, 500-word "year in review" note per plan for an investment professional:
-  performance, new private-market and hedge fund investments, IPS changes, staffing, other developments.
-  First four plans: nystrs, nycers, nycppf, fdny_pension.
-- Spec: `docs/superpowers/specs/2026-12-09-plan-year-notes-design.md`.
-  Plan (12 tasks): `docs/superpowers/plans/2026-12-09-plan-year-notes.md`.
-- Task 1: `yearnotes/city_funds.py` + `data/comptroller_fund_tokens.json` map a Comptroller filename to its NYC fund; no match or two matches is unplaced.
-- Task 2: `yearnotes/sources.py` sets the 12-month window and picks a plan's documents, adding a city fund's Comptroller documents; a document's place in time and the date its figures run to are kept separate.
-- Task 3: `yearnotes/performance.py`. An ordinary plan reads the horizon table; a city fund is read report by report from its own Comptroller documents, keeping the benchmark and the gap to it.
-- Task 4: `yearnotes/commitments.py`. Approved commitments in the five private-market and hedge fund classes, dated inside the window; a city fund takes the Comptroller rows whose evidence documents name it.
-- Task 5: `plan_note_fact_reads` table and `yearnotes/facts.py`. Haiku reads each board document once for IPS, staffing and other facts; cached by document and prompt hash; every item's quote is checked against the text; short documents cost nothing; the budget stops the run before the next document.
-- Task 6: `yearnotes/dossier.py` assembles performance, commitments (with totals), fact items, new IPS versions, the latest annual report's returns and a sources list into one JSON-able dict with an as-of date per section.
-- Task 7: `yearnotes/checks.py`. The number check matches a note's figures to the dossier by value (rounding and million/billion scaling allowed, no arithmetic); dates, years, quarters, horizons and digits in names are not figures. The word check counts words, ignoring markdown markers.
-- Task 8: `yearnotes/compose.py` and `output.py`. Sonnet writes only the prose of sections with content; code lays down title, coverage line, headings, as-of dates, fixed empty-section sentences and sources; a note failing the number or word check is retried once, then refused. Saved as markdown and PDF in `plan_notes/`.
-- Task 9: `python -m scripts.build_plan_notes <ids>` prices the run and spends nothing without `--approve`; `--budget` is a hard ceiling; a plan with unread documents or a note that fails its checks twice is not written and the run exits 1.
-- Task 10: `yearnotes/refresh.py` and `--refresh`. Free half fetches and extracts (OCR off) and checks for new annual reports; paid half summarises, section-reads new Comptroller reports, extracts new annual reports and rebuilds derived data, gated on its estimate. `scripts/read_sections.py` gains `--plan`.
-- Task 11: the Comptroller's monthly reports were complete; the gap was that the fetcher read only page one of a 111-page library. Registry now lists pages 2-3, the fetcher reads `12.03.2026-` dates, and seven missed 2026 documents (four meeting packs) were backfilled.
-- First real run: FDNY written, two notes refused for length, one held back by a garbled read. Fixed: writer aimed at 80% of the room; a garbled fact-read answer retried once; pack figures dated by their label; writer told a standing policy is not a change.
-- Second run: NYSTRS and FDNY written; NYCERS and NYCPPF still over (511, 541 words). Added a word cap per section in the prompt and, after the retry, code cuts closing sentences (longest section first) until the note fits; the run reports each cut. Spec updated.
-- Reading the notes: NYCERS and Fire both showed the same $256.5m to one KKR fund. A shared Comptroller commitment now gives its amount only to a fund whose own document states it, and is dated by that fund's own documents; a class with no sized rows has no total.
-- Fixed a test left red by the previous commit (the instruction wrapped mid-phrase) and told the writer never to add figures up itself, after the NYCPPF note was refused for a $290 million sum of its own.
-- Checking figures against source: the Fire pack's summary had filed the equity composite's 10.66% as the total fund's quarter, and a Police pack a PE IRR as the total. An undated pack figure now ranks below a dated one, undated total-fund figures are dropped, label dates in words are parsed, and the section is dated by known dates only.
-- NYSTRS's note led with 'the total fund returned 13.5%': that is the private equity programme's return, filed as the total by data/asset_class_mappings.json ('Total Private Equity' -> total). The notes now drop a total row whose source label names another class, and the writer says so when there is no total-fund return. The mapping itself is NOT fixed and still feeds the Performance tab.
+- `python -m scripts.build_plan_notes <plan ids>` writes a 500-word "year in review" per plan to
+  `plan_notes/` (md + PDF): performance, new private-market commitments, IPS, staffing, other.
+  Notes written for nystrs, nycers, nycppf, fdny_pension. Actual spend about $4.90 (ceiling $6).
+- New package `yearnotes/` (city_funds, sources, performance, commitments, facts, dossier, checks,
+  compose, output, refresh), table `plan_note_fact_reads`, `--plan` on `scripts/read_sections.py`.
+- Fetcher: the Comptroller's library is 111 pages and only page 1 was read. Registry now lists pages
+  2-3, `12.03.2026-` dates parse, and seven missed 2026 documents were backfilled.
+- Spec and plan in `docs/superpowers/`; how-to and traps in CLAUDE.md "Plan year notes".
 
 **Why**
-- James chose the mix: performance and commitments from data already extracted; a cached Haiku re-read of
-  board documents only for IPS, staffing and other developments. Sonnet writes; code checks every figure
-  against the source data and the word count, and refuses to save a note that fails twice.
-- The three NYC funds' investment material is filed under `nycrs_comptroller`, split by fund in the
-  filename. The note maps documents to funds by filename at build time; nothing is re-filed in the database.
+- James chose: performance and commitments from data already extracted, one cached Haiku read per
+  board document for the rest, Sonnet writes, code checks every figure against the data and the length.
+- A note that is only too long after a retry is trimmed by closing sentence, not refused: the writer
+  overshot every time and refusal lost half the notes.
 
 **Broken / unsure**
-- `plan_asset_class_horizon` merges all five NYC funds into one set of rows under the Comptroller, so
-  those rows cannot be trusted per fund. The note sidesteps it; the Performance tab still shows it.
-- Comptroller monthly performance reports stop at the `09-2026` file (July data) and `03`, `04`, `08-2026`
-  are missing. Cause not yet known (Task 11).
-- Anthropic credit ran out again on 7-8 Dec; recorded spend here is only ~$12/month, so something else
-  may be using the key.
+- The number check proves a figure is in our data, not that the data is right. Reading the notes
+  against the PDFs found three upstream mislabels, now guarded in `yearnotes/` only:
+  `data/asset_class_mappings.json` maps "Total Private Equity" to total (still feeds the Performance
+  tab); pack summaries file composites as the total fund; a Comptroller `fund_commitments` row has one
+  amount shared by several funds, so most city-fund commitments are now listed without a size.
+- NYSTRS has no FY2026 total-fund return in the documents held; its note says so and quotes FY2025.
+- City-fund performance stops at July 2026: the Comptroller has published nothing later.
+- December 2025 Comptroller packs are inside the window but unfetched (2026-onward rule).
+- API credit ran out again on 7-8 Dec; recorded spend is ~$12/month, so something else may use the key.
 
 **Next**
-1. Build tasks 1-10, then find the missing Comptroller reports (Task 11).
-2. Price the first real run and get James's go-ahead on the spend before running it (Task 12).
-
+1. Fix "Total ..." programme labels in `data/asset_class_mappings.json` and rebuild the performance view.
+2. Record each city fund's own commitment amount (per-fund rows under the Comptroller).
+3. Push, so the nightly run reads Comptroller library pages 2-3.
 ## 2026-10-27 — Coverage repair: 18 plans' discovery fixed
 
 **Done**
@@ -313,64 +301,11 @@
 **Next**
 1. Add ipopif_il's FY2026 link to `cafr_url_by_year` when the report appears (with the other curated plans).
 
-## 2026-10-14 — ct_trs's "FY2026 CAFR" was its actuarial valuation
-
-**Done**
-- Neon document 3128 (`sr_actval25.pdf`) retagged from `cafr` FY2026 to `actuarial_valuation`, fiscal year
-  cleared. Its summary and section read are kept. ct_trs now shows "Missing CAFR" on the coverage page.
-- `data/known_plans.json`: dropped ct_trs's `cafr_url` (it pointed at the valuation) and noted why.
-- `database.NON_MEETING_DOC_TYPES` replaces three copies of `["cafr", "performance"]` (meeting feed,
-  Activity tab, notes count) and includes the new type; `queries.BOARD_MATERIAL_EXCLUDED_TYPES` too.
-  New test in `tests/test_queries.py`. Performance view rebuilt.
-
-**Why**
-- CT TRB publishes no standalone annual report; TRS sits in the State of Connecticut ACFR. The static
-  `cafr_url` re-claimed the valuation each month as "already have FY2026", so the gap was invisible.
-
-**Broken / unsure**
-- The valuation's FY2024 total return (11.49%) still feeds the performance view; it is a real figure.
-
-**Next**
-1. Tighten the lacers and pers_phoenix Investment Section ranges.
-
-**Later the same day: registry edits now reach the database.** `database.upsert_plan` updated nothing on an
-existing row, so Neon had drifted: 53 materials URLs, 12 websites and SamCERA's abbreviation were stale. It
-now writes every registry key present in the entry (absent keys left alone); new `tests/test_upsert_plan.py`.
-Neon synced once by hand (0 fields differ) and 13 twins rewritten. The daily pipeline keeps cloud plans in
-step from now on; WAF-blocked plans only sync when the Mac mini job runs, which is still not loaded.
-
-## 2026-10-12 — Catch-up after the month-long cron outage
-
-**Done**
-- Neon `plans.fiscal_year_end` set to match the registry for the 24 corrected plans; twins rebuilt.
-- After the first green daily pipeline since 13 Sep (GHA, 21:35 UTC), ran the monthly-cafr-refresh steps
-  locally against Neon: 76 FY2025 CAFRs saved, 71 investment extracts, asset-class mappings (+329), twins.
-- Q3 2026 quarterly composed from the July and August monthlies, published and emailed.
-
-**Why**
-- A weekly reads "downloaded in the last 7 days" from when it runs, whatever period it is labelled with, so
-  missed weeklies cannot be backfilled: five would all hold today's catch-up. James chose to skip the
-  September monthly; September's meetings reach readers via the 18 Oct weekly and the October monthly.
-
-**Broken / unsure**
-- Fixed 2026-10-13: DPERS/ACERA crash. The model sometimes sends an array as a JSON string (on DPERS the
-  whole result inside `asset_allocation`); `_normalize_payload` decodes it. The crash also leaked a
-  row-less extract into the next commit, blocking retries; both extractors now roll back. Both re-extracted.
-- Fixed 2026-10-13: the text-search locator took the contents page as the Investment Section. It now
-  skips pages naming 2+ sections and prefers "Investment Section" over a bare "Investments" label.
-  13 empty extracts re-extracted, all with rows now; 22 others with rows get tighter ranges on a --force run.
-  Still wide: lacers (29-103, no real header) and pers_phoenix (18-82, an org chart names the section).
-- Asset-class mappings refreshed for the re-extracted rows (+74), twins rebuilt for the 15 plans.
-- Re-extracted the 21 CAFRs whose old range was cut short: performance rows up sharply (lacera 2 to 92,
-  ri_ers 4 to 74). epcp_tx came back empty (its exhibits are images) and was restored from a backup.
-  +52 mappings; twins rebuilt.
-- ct_trs holds its 2025 actuarial valuation tagged as an FY2026 CAFR (fixed 2026-10-14).
-
-**Next**
-1. Make `upsert_plan` update registry fields, so registry fixes reach the DB.
-
 ## History
 
+- 2026-10-14 — ct_trs's "FY2026 CAFR" was its actuarial valuation; fixed and re-tagged.
+- 2026-10-12 — Catch-up after the month-long cron outage: 76 FY2025 CAFRs, Q3 quarterly published;
+  September monthly skipped by choice. Open: `upsert_plan` only inserts, so registry fixes miss the DB.
 - 2026-10-11 — Every cron but weekly-watch had stopped since 13 Sep (preflight ran before the API key was
   set); fixed, and 74 plans given a curated FY2025 CAFR URL (`cafr_url_by_year`). Neon `plans.fiscal_year_end`
   still 06-30 for 24 plans whose JSON was corrected; `upsert_plan` only inserts.
