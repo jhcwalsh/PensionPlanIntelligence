@@ -20,6 +20,7 @@
 - Traced every figure to source text (yearnotes/trace.py) and audited each performance row. Found and guarded: an emerging-markets composite reported as non-US equity, the S&P 500's own return as US equity, a benchmark blend's return as credit, an 'Inception Date' column read as a return. An asset-class figure is now used only if its document prints it beside its own label; rows carry that label. --render rebuilds PDFs free.
 - An asset-class benchmark is now kept only if its document prints it on the index line below the fund's own row. Fire's hedge-fund '11.62% benchmark' was the fund's own three-year return (the index did 17.89%); two more Fire benchmarks (8.49%, 6.01%) are not beside their labels at all. The saved FDNY note still carries all three until it is rewritten.
 - Regenerated all four notes on the label-checked data and re-rendered the PDFs; every page viewed. Figures traced to source: all found except code-computed class totals and amounts rounded from full dollars. CLAUDE.md updated.
+- The year-note PDF's author field said the old product name; now PensionGraph, PDFs re-rendered. Full suite: 1394 passed, 30 skipped.
 
 **Why**
 - James chose: performance and commitments from data already extracted, one cached Haiku read per

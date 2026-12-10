@@ -282,7 +282,7 @@ def render(dossier: dict, texts: dict[str, str], run_date: date) -> bytes:
 
     buf = io.BytesIO()
     doc = BaseDocTemplate(buf, pagesize=LETTER, title=f"{plan['name']}: year in review",
-                          author="Pension Plan Intelligence",
+                          author="PensionGraph",
                           leftMargin=MARGIN, rightMargin=MARGIN)
     bottom = 0.7 * inch
     doc.addPageTemplates([
