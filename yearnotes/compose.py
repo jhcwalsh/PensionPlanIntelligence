@@ -1,0 +1,198 @@
+"""Write a year note from its dossier, check it, and refuse it if it fails.
+
+The writer is asked only for the prose of the sections that have something
+to say. Everything else is laid down by code: the title, the line saying what
+the note covers, the headings, each section's "as of" date, the fixed sentence
+for a section with nothing in it, and the sources. That keeps the things a
+reader relies on for orientation out of the model's hands.
+
+A note is checked twice over: every figure in the writer's prose must be in
+the dossier, and the body must fit the word limit. On a failure the writer is
+asked once more with the failure named. A second failure means no note. A
+failed check is never downgraded to a warning: a note with an unsourced figure
+is worse than no note.
+"""
+from __future__ import annotations
+
+import json
+import os
+from dataclasses import dataclass, field
+from datetime import date
+from decimal import Decimal
+
+import costs
+from summarizer import MODEL_SONNET, message_text
+
+from . import checks
+
+MODEL = MODEL_SONNET
+OPERATION = "plan_notes:compose"
+SECTIONS = ("performance", "investments", "ips", "staffing", "other")
+HEADINGS = {"performance": "Performance", "investments": "New investments",
+            "ips": "IPS changes", "staffing": "Staffing changes",
+            "other": "Other key developments"}
+_LATE_DAYS = 31
+
+_SYSTEM = """\
+You write a short "year in review" note on a US public pension plan for an
+investment professional who knows the industry. You are given a dossier in
+JSON. It is the only source you may use.
+
+Rules:
+- Use only facts and figures that are in the dossier. Do not add background
+  knowledge, and do not characterise markets or motives the dossier does not
+  state.
+- Do no arithmetic. Do not add, subtract, average or count. Where a total, a
+  count or a gap to benchmark is useful, the dossier already holds it; if it
+  does not, leave it out. Copy figures as given; you may round them.
+- Write plain declarative prose in full sentences. No bullet points, no
+  headings, no bold, no document ids.
+- Performance: lead with the total fund, then the asset classes that matter
+  most. Give the period each figure covers. Where a figure's date differs
+  from the section's "as_of", say what date it runs to.
+- New investments: name the managers and funds with their amounts, grouped by
+  asset class, largest first. Use the totals given. If there are too many to
+  name, name the largest and say how many there were using the count given.
+- IPS changes, Staffing changes, Other key developments: state what happened
+  and when. Prefer the most consequential items; leave out the routine.
+- Be specific and economical. Every sentence should carry a fact.
+
+Answer with a JSON object and nothing else, mapping each section you are
+asked for to its text.
+"""
+
+
+def _long(day: str) -> str:
+    d = date.fromisoformat(day)
+    return f"{d.day} {d:%B %Y}"
+
+
+def title(dossier: dict) -> str:
+    plan = dossier["plan"]
+    return f"{plan['name']} ({plan['abbreviation']}): year in review"
+
+
+def empty_line(section: str, dossier: dict) -> str | None:
+    """The fixed sentence for a section with nothing to say, else None."""
+    data = dossier[section]
+    if section == "performance":
+        return None if data["rows"] else "No performance figures held for this period."
+    if section == "investments":
+        return (None if data["rows"]
+                else "No new private-market or hedge fund commitments recorded.")
+    if data["items"] or data.get("new_versions"):
+        return None
+    if dossier["counts"]["board_documents"] > 0:
+        return "None recorded in the documents held."
+    return "No source material held for this period."
+
+
+def assemble(dossier: dict, texts: dict[str, str]) -> str:
+    """The body: everything above the sources."""
+    w = dossier["window"]
+    covers = f"Covers {_long(w['start'])} to {_long(w['end'])}."
+    earliest = w.get("earliest_source")
+    if earliest and (date.fromisoformat(earliest) - date.fromisoformat(w["start"])).days > _LATE_DAYS:
+        covers += f" Earliest source held: {_long(earliest)}."
+    parts = [f"# {title(dossier)}", f"*{covers}*"]
+    for section in SECTIONS:
+        parts.append(f"## {HEADINGS[section]}")
+        fixed = empty_line(section, dossier)
+        if fixed:
+            parts.append(fixed)
+            continue
+        if dossier[section].get("as_of"):
+            parts.append(f"*As of {_long(dossier[section]['as_of'])}*")
+        parts.append(texts.get(section, "").strip())
+    return "\n\n".join(p for p in parts if p) + "\n"
+
+
+def sources_block(dossier: dict) -> str:
+    if not dossier["sources"]:
+        return ""
+    lines = [f"- {_long(s['date']) if s['date'] else 'Undated'}: [{s['filename']}]({s['url']})"
+             for s in dossier["sources"]]
+    return "## Sources\n\n" + "\n".join(lines) + "\n"
+
+
+def parse_sections(raw: str) -> dict[str, str]:
+    start, end = raw.find("{"), raw.rfind("}")
+    if start < 0 or end < start:
+        return {}
+    try:
+        data = json.loads(raw[start:end + 1])
+    except ValueError:
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return {k: v.strip() for k, v in data.items()
+            if k in SECTIONS and isinstance(v, str) and v.strip()}
+
+
+def _wanted(dossier: dict) -> list[str]:
+    return [s for s in SECTIONS if empty_line(s, dossier) is None]
+
+
+def write_sections(client, dossier: dict, feedback: str | None = None) -> tuple[dict[str, str], Decimal]:
+    """Prose for each section that has something to say, and what it cost."""
+    wanted = _wanted(dossier)
+    if os.environ.get("LLM_MODE") == "mock":
+        return {s: f"Mock text for {HEADINGS[s]}." for s in wanted}, Decimal(0)
+
+    budget = checks.WORD_LIMIT - checks.word_count(assemble(dossier, {}))
+    prompt = (
+        f"Write these sections: {', '.join(wanted)}.\n"
+        f"Together they must come to no more than {budget} words; aim a little under. "
+        f"Give more of the space to the sections with more to say.\n\n"
+        f"DOSSIER:\n{json.dumps(dossier, indent=1)}")
+    if feedback:
+        prompt += f"\n\nYour previous attempt was rejected. Fix this and answer again:\n{feedback}"
+    with costs.track(OPERATION):
+        message = client.messages.create(
+            model=MODEL, max_tokens=8192,
+            thinking={"type": "adaptive"}, output_config={"effort": "medium"},
+            system=_SYSTEM, messages=[{"role": "user", "content": prompt}])
+    return parse_sections(message_text(message)), costs.cost_usd(MODEL, message.usage)
+
+
+@dataclass
+class Result:
+    markdown: str | None
+    failures: list[str] = field(default_factory=list)
+    attempts: int = 0
+    cost: Decimal = Decimal(0)
+
+
+def _failures(dossier: dict, texts: dict[str, str]) -> list[str]:
+    out = []
+    missing = [HEADINGS[s] for s in _wanted(dossier) if not texts.get(s)]
+    if missing:
+        out.append(f"no text was given for: {', '.join(missing)}")
+    bad = checks.unmatched("\n".join(texts.values()), dossier)
+    if bad:
+        out.append("these figures are not in the dossier, so remove them or use the "
+                   f"dossier's own figures: {', '.join(bad)}")
+    words = checks.word_count(assemble(dossier, texts))
+    if words > checks.WORD_LIMIT:
+        out.append(f"the note is {words} words and the limit is {checks.WORD_LIMIT}; "
+                   f"cut {words - checks.WORD_LIMIT} words or more")
+    return out
+
+
+def compose(client, dossier: dict) -> Result:
+    result = Result(markdown=None)
+    texts: dict[str, str] = {}
+    if _wanted(dossier):
+        feedback = None
+        for _ in range(2):
+            texts, cost = write_sections(client, dossier, feedback)
+            result.attempts += 1
+            result.cost += cost
+            result.failures = _failures(dossier, texts)
+            if not result.failures:
+                break
+            feedback = "\n".join(f"- {f}" for f in result.failures)
+        if result.failures:
+            return result
+    result.markdown = (assemble(dossier, texts) + "\n" + sources_block(dossier)).rstrip() + "\n"
+    return result
