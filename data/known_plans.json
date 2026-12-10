@@ -88,6 +88,10 @@
     "aum_billions": 260,
     "website": "https://www.comptroller.nyc.gov",
     "materials_url": "https://comptroller.nyc.gov/bamlibrary/",
+    "listing_pages": [
+      "https://comptroller.nyc.gov/bamlibrary/?_paged=2",
+      "https://comptroller.nyc.gov/bamlibrary/?_paged=3"
+    ],
     "materials_type": "playwright",
     "investment_only": false,
     "doc_types": [

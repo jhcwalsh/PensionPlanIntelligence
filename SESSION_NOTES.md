@@ -18,6 +18,7 @@
 - Task 8: `yearnotes/compose.py` and `output.py`. Sonnet writes only the prose of sections with content; code lays down title, coverage line, headings, as-of dates, fixed empty-section sentences and sources; a note failing the number or word check is retried once, then refused. Saved as markdown and PDF in `plan_notes/`.
 - Task 9: `python -m scripts.build_plan_notes <ids>` prices the run and spends nothing without `--approve`; `--budget` is a hard ceiling; a plan with unread documents or a note that fails its checks twice is not written and the run exits 1.
 - Task 10: `yearnotes/refresh.py` and `--refresh`. Free half fetches and extracts (OCR off) and checks for new annual reports; paid half summarises, section-reads new Comptroller reports, extracts new annual reports and rebuilds derived data, gated on its estimate. `scripts/read_sections.py` gains `--plan`.
+- Task 11: the Comptroller's monthly reports were complete; the gap was that the fetcher read only page one of a 111-page library. Registry now lists pages 2-3, the fetcher reads `12.03.2026-` dates, and seven missed 2026 documents (four meeting packs) were backfilled.
 
 **Why**
 - James chose the mix: performance and commitments from data already extracted; a cached Haiku re-read of

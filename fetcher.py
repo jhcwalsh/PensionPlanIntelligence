@@ -117,6 +117,10 @@ DATE_PATTERNS = [
     (r"(?<!\d)([01]\d[0-3]\d20\d{2})(?!\d)", ["%m%d%Y"]),
     (r"(?<!\d)(\d{2}-\d{2}-\d{2})(?!\d)", ["%y-%m-%d"]),
     (r"\b([A-Za-z]{3,9}[_\-]\d{1,2}[_\-]\d{4})\b", ["%B-%d-%Y", "%b-%d-%Y"]),
+    # Added 2026-12-09, last again: the NYC Comptroller's 12.03.2026-... and
+    # 1.6.2026-... The lookarounds keep a longer dotted number (a version
+    # string) from reading as a date.
+    (r"(?<![\d.])(\d{1,2}\.\d{1,2}\.20\d{2})(?![\d.])", ["%m.%d.%Y"]),
 ]
 
 

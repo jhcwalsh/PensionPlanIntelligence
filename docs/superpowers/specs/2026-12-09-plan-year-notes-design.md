@@ -103,6 +103,23 @@ reports alone can carry a city fund's performance section; the long meeting
 packs are not needed for it. No Comptroller filename names two funds, and the
 only one that names none is the aggregate `ACFR-2025.pdf`.
 
+**Outcome of the investigation (2026-12-09).** Nothing was wrong with the
+monthly reports: the Comptroller's library lists exactly the seven files we
+hold for the period and has published none for `03`, `04`, `08` or after
+`09-2026` (it skipped `03-2025` the same way). The latest public performance
+for the city funds is therefore July 2026. Its separate quarterly reports
+stopped at 1Q23.
+
+What was wrong is that the library is 111 pages of 15 documents, newest
+first, and the fetcher read only the first. Four 2026 investment meeting
+packs (NYCERS January and April, Police January, Teachers January) and three
+agenda notices had rolled off page one unseen. Fixed: the registry now lists
+pages two and three for the nightly run, pages two to six were fetched once
+to backfill 2026, and the fetcher now reads the `12.03.2026-` date shape so
+the 2025 packs on those pages are filtered out rather than pulled in. The
+Dec 2025 packs that fall inside a 12-month window stay unfetched under the
+project's 2026-onward rule.
+
 Long packs run to 230-470 pages. `LENGTH(extracted_text)` measures gzipped
 bytes (100-150 KB), so the text is roughly ten times that.
 

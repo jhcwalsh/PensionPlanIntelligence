@@ -252,3 +252,34 @@ def test_json_html_field_reads_links_out_of_a_content_api(monkeypatch):
     assert [d["url"] for d in docs] == [
         "https://www.nyc.gov/assets/nycppf/downloads/pdf/2026 September Public Agenda.pdf"]
     assert docs[0]["meeting_date"] == datetime(2026, 9, 9)
+
+
+def test_dotted_month_day_year_dates_parse():
+    """The NYC Comptroller names every meeting pack 12.03.2026-... or 1.6.2026-...
+
+    Undated, those links skipped the MIN_DATE filter, so widening discovery to
+    the library's later pages would have pulled in 2025 packs as well.
+    """
+    assert fetcher.parse_date_from_text(
+        "12.03.2026-NYC-Teachers-Retirement-System-Investment-Meeting-Agenda-Package-Public.pdf"
+    ) == datetime(2026, 12, 3)
+    assert fetcher.parse_date_from_text(
+        "1.6.2026-NYC-Police-Pension-Fund-Investment-Meeting-Agenda-Package-Public.pdf"
+    ) == datetime(2026, 1, 6)
+    assert fetcher.parse_date_from_text("11.19.2025-Public-Agenda-Notice-NYCERS-BERS.pdf") \
+        == datetime(2025, 11, 19)
+    # Not a date: a longer dotted number, and an impossible month.
+    assert fetcher.parse_date_from_text("report-v3.1.6.2026.1.pdf") is None
+    assert fetcher.parse_date_from_text("13.40.2026-notes.pdf") is None
+
+
+def test_comptroller_library_is_read_past_its_first_page():
+    """The library shows 15 documents a page, newest first, across 111 pages.
+
+    Read at page one only, a pack that had rolled off before the nightly run
+    was never seen: four 2026 investment meeting packs were missed that way.
+    """
+    plan = next(p for p in fetcher.load_plans() if p["id"] == "nycrs_comptroller")
+    assert plan["listing_pages"] == [
+        "https://comptroller.nyc.gov/bamlibrary/?_paged=2",
+        "https://comptroller.nyc.gov/bamlibrary/?_paged=3"]
