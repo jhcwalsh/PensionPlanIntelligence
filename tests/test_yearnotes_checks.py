@@ -1,0 +1,66 @@
+"""The number check and the word check."""
+from yearnotes.checks import figures, pool, unmatched, word_count
+
+D = {"performance": {"rows": [{"return_pct": -3.8, "benchmark_pct": -3.49, "gap_pct": -0.31,
+                               "document_id": 4}]},
+     "investments": {"rows": [{"fund": "N12 Co-Investment", "amount_millions": 256.5,
+                               "document_ids": [77]}],
+                     "totals": {"Private equity": {"count": 3, "total_millions": 1210.0}}}}
+
+
+def test_values_match_however_they_are_written():
+    for s in ("-3.8%", "−3.8%", "(3.8)%", "-3.80%", "$256.5 million", "$257 million",
+              "$256.5M", "$1.21 billion", "$1.2 billion", "$1,210 million",
+              "3 commitments", "0.31 points behind", "lagged by 31 bps", "fell 3.8%"):
+        assert unmatched(s, D) == [], s
+
+
+def test_invented_and_derived_figures_fail():
+    assert unmatched("returned 4.2%", D) == ["4.2%"]
+    assert unmatched("4 commitments", D) == ["4"]
+    assert unmatched("a spread of 0.31 points ahead", D) == ["0.31"]
+    assert unmatched("$1.3 billion", D) == ["$1.3 billion"]
+    assert unmatched("returned 3.8%", D) == ["3.8%"]          # the sign is part of the figure
+
+
+def test_bare_whole_numbers_are_not_matched_by_rounding():
+    # 256.5 rounds to 257, but "257 funds" is a different claim from "$257 million".
+    assert unmatched("257 funds", D) == ["257"]
+
+
+def test_document_ids_are_not_figures_the_note_may_use():
+    assert unmatched("77 managers and 4 others", D) == ["77", "4"]
+
+
+def test_dates_years_horizons_and_names_are_not_figures():
+    s = ("At the 29 July 2026 meeting (FY2026, Q3) the 3-year return on N12 Co-Investment, "
+         "approved on July 29, 2026 and on 2026-07-29, the 1st in 2025; 10 years on, in Q1 2026 "
+         "and fiscal year 2026, over 12 months")
+    assert unmatched(s, D) == []
+
+
+def test_numbers_inside_dossier_text_are_usable():
+    d = {"other": {"items": [{"text": "The board cut the assumed return to 6.75% from 7%.",
+                              "quote": "contribution of $1.9 billion", "date": "2026-07-29"}]}}
+    assert unmatched("It cut the assumed return to 6.75% from 7%, with $1.9 billion "
+                     "($1,900 million) paid in.", d) == []
+    assert unmatched("on the 29th of the month, 29 funds", d) == ["29"]
+
+
+def test_word_count_ignores_markdown_markers():
+    assert word_count("## Performance\n\n*As of 31 July 2026*\n\n- The fund returned 4%.") == 10
+    assert word_count("") == 0
+
+
+def test_rounding_is_half_up():
+    assert unmatched("2.5%", {"x": 2.45}) == []
+    assert unmatched("2.4%", {"x": 2.45}) == ["2.4%"]
+
+
+def test_figures_are_read_with_their_scale():
+    (f,) = figures("about $1.21 billion in all")
+    assert (str(f.value), f.decimals, f.scale) == ("1.21", 2, "billion")
+
+
+def test_pool_skips_booleans_and_none():
+    assert pool({"a": True, "b": None, "c": [1.5, "x"]}) == {__import__("decimal").Decimal("1.5")}

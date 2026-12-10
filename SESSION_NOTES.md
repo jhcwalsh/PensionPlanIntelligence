@@ -14,6 +14,7 @@
 - Task 4: `yearnotes/commitments.py`. Approved commitments in the five private-market and hedge fund classes, dated inside the window; a city fund takes the Comptroller rows whose evidence documents name it.
 - Task 5: `plan_note_fact_reads` table and `yearnotes/facts.py`. Haiku reads each board document once for IPS, staffing and other facts; cached by document and prompt hash; every item's quote is checked against the text; short documents cost nothing; the budget stops the run before the next document.
 - Task 6: `yearnotes/dossier.py` assembles performance, commitments (with totals), fact items, new IPS versions, the latest annual report's returns and a sources list into one JSON-able dict with an as-of date per section.
+- Task 7: `yearnotes/checks.py`. The number check matches a note's figures to the dossier by value (rounding and million/billion scaling allowed, no arithmetic); dates, years, quarters, horizons and digits in names are not figures. The word check counts words, ignoring markdown markers.
 
 **Why**
 - James chose the mix: performance and commitments from data already extracted; a cached Haiku re-read of
