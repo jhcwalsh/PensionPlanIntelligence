@@ -1,0 +1,153 @@
+"""Write a one-page "year in review" note for each plan named.
+
+    python -m scripts.build_plan_notes nystrs nycers            # price it, spend nothing
+    python -m scripts.build_plan_notes nystrs nycers --approve --budget 5
+
+Each note covers the 12 months to the run date: performance, new private-
+market and hedge fund investments, IPS changes, staffing, other developments.
+At most 500 words, every figure checked against the source data. Design:
+docs/superpowers/specs/2026-12-09-plan-year-notes-design.md.
+
+**Without ``--approve`` no paid call is reachable.** The run prints what each
+plan would draw on and what it would cost, and stops. ``--budget`` is a hard
+ceiling in dollars: the run is refused if the estimate is over it, and the
+fact reads stop before the document that would pass it.
+
+A plan gets no note, and the run exits 1, when any of its documents is still
+unread (budget, or a read that failed) or when the note fails the number or
+word check twice. A partial or unchecked note is never saved.
+
+Notes go to ``plan_notes/``, which the app does not serve.
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+
+import database
+from database import Plan
+from yearnotes import compose, dossier, facts, output, sources
+
+COMPOSE_ESTIMATE = Decimal("0.15")      # one Sonnet note, with room for a retry
+
+
+def _date(value: str) -> date:
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not a date (YYYY-MM-DD): {value}")
+
+
+def _parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("plan_ids", nargs="+", help="plan ids, e.g. nystrs nycers")
+    ap.add_argument("--approve", action="store_true",
+                    help="actually spend. Without this, no paid call is reachable.")
+    ap.add_argument("--budget", type=Decimal, default=Decimal("5.00"),
+                    help="hard ceiling in USD (default 5.00)")
+    ap.add_argument("--date", type=_date, default=None,
+                    help="run date, YYYY-MM-DD (default today); the note covers the 12 months to it")
+    ap.add_argument("--out", type=Path, default=output.OUT_DIR,
+                    help="folder for the notes (default plan_notes)")
+    ap.add_argument("--refresh", action="store_true",
+                    help="first bring these plans' inputs up to date")
+    return ap
+
+
+def _plural(n: int, word: str) -> str:
+    return f"{n} {word}" if n == 1 else f"{n} {word}s"
+
+
+def _survey(session, plan_id: str, run_date: date) -> dict:
+    start, end = sources.window(run_date)
+    sset = sources.source_documents(session, plan_id, start, end)
+    board = [d for d in sset.docs if sources.is_board_material(d)]
+    todo = facts.pending(session, board)
+    return {"sset": sset, "board": board, "todo": todo,
+            "estimate": facts.estimate(todo) + COMPOSE_ESTIMATE}
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _parser().parse_args(argv)
+    run_date = args.date or date.today()
+    mock = os.environ.get("LLM_MODE") == "mock"
+
+    database.init_db()
+    session = database.get_session()
+    try:
+        unknown = [p for p in args.plan_ids if session.get(Plan, p) is None]
+        if unknown:
+            print(f"Unknown plan id: {', '.join(unknown)}")
+            return 2
+
+        surveys = {p: _survey(session, p, run_date) for p in args.plan_ids}
+        total = sum((s["estimate"] for s in surveys.values()), Decimal(0))
+        for plan_id, s in surveys.items():
+            print(f"{plan_id}: documents in window: {len(s['sset'].docs)}, "
+                  f"board documents: {len(s['board'])}, "
+                  f"unplaced Comptroller documents: {len(s['sset'].unplaced)}, "
+                  f"awaiting a fact read: {len(s['todo'])}, "
+                  f"estimate ${s['estimate']:.2f}")
+        print(f"Estimated total ${total:.2f}; budget ${args.budget:.2f}")
+
+        if not args.approve:
+            print("Nothing spent. Re-run with --approve to build the notes.")
+            return 0
+        if total > args.budget:
+            print(f"The estimate is over the budget, so nothing was spent. "
+                  f"Raise --budget to at least {total:.2f}.")
+            return 1
+
+        client = None
+        if not mock:
+            from scripts import preflight_credit
+            code = preflight_credit.check(job="build_plan_notes")
+            if code:
+                return code
+            import summarizer
+            client = summarizer._get_client()
+
+        spent = Decimal(0)
+        outcomes: dict[str, str] = {}
+        for plan_id, s in surveys.items():
+            read = facts.read_pending(session, client, s["board"], args.budget, spent)
+            spent += read["spent"]
+            for err in read["errors"]:
+                print(f"{plan_id}: {err}")
+            print(f"{plan_id}: read {_plural(read['read'], 'document')}, "
+                  f"skipped {read['skipped_short']} too short to read, "
+                  f"dropped {_plural(read['dropped_quotes'], 'fact')} with no matching quote")
+
+            left = facts.pending(session, s["board"])
+            if left:
+                outcomes[plan_id] = f"not written: {_plural(len(left), 'document')} unread"
+                continue
+            if spent + COMPOSE_ESTIMATE > args.budget:
+                outcomes[plan_id] = "not written: budget reached before the note was composed"
+                continue
+
+            d = dossier.build_dossier(session, plan_id, run_date)
+            result = compose.compose(client, d)
+            spent += result.cost
+            if result.markdown is None:
+                outcomes[plan_id] = "not written: " + "; ".join(result.failures)
+                continue
+            md_path, pdf_path = output.save(plan_id, run_date, compose.title(d),
+                                            result.markdown, args.out)
+            outcomes[plan_id] = f"written {md_path} and {pdf_path.name}"
+
+        for plan_id, outcome in outcomes.items():
+            print(f"{plan_id}: {outcome}")
+        print(f"Spent ${spent:.2f}")
+        return 0 if all(o.startswith("written") for o in outcomes.values()) else 1
+    finally:
+        session.close()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
