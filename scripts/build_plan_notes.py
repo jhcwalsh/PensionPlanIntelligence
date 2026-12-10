@@ -15,8 +15,10 @@ ceiling in dollars: the run is refused if the estimate is over it, and the
 fact reads stop before the document that would pass it.
 
 A plan gets no note, and the run exits 1, when any of its documents is still
-unread (budget, or a read that failed) or when the note fails the number or
-word check twice. A partial or unchecked note is never saved.
+unread (budget, or a read that failed) or when the note fails the number
+check twice. A note that is only too long, twice, has closing sentences cut
+by code until it fits, and the run says so. A partial or unchecked note is
+never saved.
 
 ``--refresh`` first brings the plans' inputs up to date (yearnotes/refresh.py).
 Fetching and text extraction are free and always run; summarising and the
@@ -177,6 +179,9 @@ def main(argv: list[str] | None = None) -> int:
             md_path, pdf_path = output.save(plan_id, run_date, compose.title(d),
                                             result.markdown, args.out)
             outcomes[plan_id] = f"written {md_path} and {pdf_path.name}"
+            if result.trimmed:
+                outcomes[plan_id] += (f" (ran long twice; {_plural(result.trimmed, 'closing sentence')}"
+                                      " cut to fit)")
 
         for plan_id, outcome in outcomes.items():
             print(f"{plan_id}: {outcome}")

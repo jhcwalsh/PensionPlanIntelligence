@@ -171,3 +171,48 @@ def test_retry_tells_the_writer_how_long_each_section_was(monkeypatch):
 def test_writer_is_told_a_standing_policy_is_not_a_change():
     assert "None recorded in the documents held." in compose_mod._SYSTEM
     assert "not a change" in compose_mod._SYSTEM
+
+
+def _sentences(n, words_each=10):
+    return " ".join("Alpha " + " ".join(["word"] * (words_each - 2)) + f" end{i}." for i in range(n))
+
+
+def test_a_note_still_too_long_after_the_retry_is_trimmed_by_sentence(monkeypatch):
+    """The writer overshot its target on every attempt of the first real runs.
+    After the one retry, code drops closing sentences until the note fits."""
+    text = _sentences(60)                                  # 600 words in 60 sentences
+    fake, calls = writer(text, text)
+    monkeypatch.setattr(compose_mod, "write_sections", fake)
+    r = compose(None, dossier())
+    assert r.markdown is not None and r.attempts == 2 and r.trimmed > 0
+    body = r.markdown.split("## Sources")[0]
+    assert word_count(body) <= 500
+    assert "end0." in body and "end59." not in body        # the opening survives, the tail goes
+
+
+def test_trimming_takes_from_the_longest_section_first():
+    d = dossier()
+    d["investments"] = {"as_of": "2026-07-31", "rows": [{"fund": "F"}], "totals": {}}
+    texts, removed = compose_mod.trim_to_limit(
+        d, {"performance": _sentences(40), "investments": _sentences(12)})
+    assert removed > 0 and word_count(assemble(d, texts)) <= 500
+    assert texts["investments"] == _sentences(12)          # the short section is untouched
+    assert texts["performance"].endswith(".")
+
+
+def test_a_bad_figure_is_never_trimmed_into_acceptance(monkeypatch):
+    text = "It returned 99.9%. " + _sentences(60)
+    fake, _ = writer(text, text)
+    monkeypatch.setattr(compose_mod, "write_sections", fake)
+    r = compose(None, dossier())
+    assert r.markdown is None and any("99.9%" in f for f in r.failures)
+
+
+def test_prompt_gives_each_section_a_cap():
+    d = dossier()
+    d["investments"] = {"as_of": "2026-07-31", "rows": [{"fund": "F"}], "totals": {}}
+    prompt = compose_mod.build_prompt(d)
+    caps = compose_mod.section_caps(d)
+    assert set(caps) == {"performance", "investments"}
+    assert sum(caps.values()) <= int((500 - word_count(assemble(d, {}))) * 0.8)
+    assert f"performance: at most {caps['performance']} words" in prompt

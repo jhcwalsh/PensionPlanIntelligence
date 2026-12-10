@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
@@ -148,15 +149,32 @@ def _wanted(dossier: dict) -> list[str]:
 _TARGET_SHARE = 0.8
 
 
+# How the words are shared out when every section has something to say.
+_WEIGHTS = {"performance": 35, "investments": 30, "ips": 8, "staffing": 10, "other": 17}
+
+
+def section_caps(dossier: dict) -> dict[str, int]:
+    """A word cap per section being written, summing to the target or less."""
+    wanted = _wanted(dossier)
+    room = checks.WORD_LIMIT - checks.word_count(assemble(dossier, {}))
+    target = int(room * _TARGET_SHARE)
+    total = sum(_WEIGHTS[s] for s in wanted) or 1
+    return {s: target * _WEIGHTS[s] // total for s in wanted}
+
+
 def build_prompt(dossier: dict, feedback: str | None = None) -> str:
     wanted = _wanted(dossier)
     room = checks.WORD_LIMIT - checks.word_count(assemble(dossier, {}))
+    caps = "\n".join(f"- {s}: at most {n} words" for s, n in section_caps(dossier).items())
     prompt = (
         f"Write these sections: {', '.join(wanted)}.\n"
         f"Aim for about {int(room * _TARGET_SHARE)} words across all of them together. "
         f"The total must not exceed {room} words, and a note over that is thrown away, "
-        f"so when in doubt cut. Give more of the space to the sections with more to say; "
-        f"a section with little to report should be one or two sentences.\n\n"
+        f"so when in doubt cut. Keep each section inside its cap; a section with little "
+        f"to report should be one or two sentences, and unused words are not carried over.\n"
+        f"{caps}\n"
+        f"Put the most important sentence of each section first: if the note runs long, "
+        f"closing sentences are cut.\n\n"
         f"DOSSIER:\n{json.dumps(dossier, indent=1)}")
     if feedback:
         prompt += f"\n\nYour previous attempt was rejected. Fix this and answer again:\n{feedback}"
@@ -184,9 +202,11 @@ class Result:
     failures: list[str] = field(default_factory=list)
     attempts: int = 0
     cost: Decimal = Decimal(0)
+    trimmed: int = 0            # closing sentences cut by code to fit the limit
 
 
-def _failures(dossier: dict, texts: dict[str, str]) -> list[str]:
+def _content_failures(dossier: dict, texts: dict[str, str]) -> list[str]:
+    """Failures no trimming can cure: a missing section, an unsupported figure."""
     out = []
     missing = [HEADINGS[s] for s in _wanted(dossier) if not texts.get(s)]
     if missing:
@@ -195,13 +215,46 @@ def _failures(dossier: dict, texts: dict[str, str]) -> list[str]:
     if bad:
         out.append("these figures are not in the dossier, so remove them or use the "
                    f"dossier's own figures: {', '.join(bad)}")
-    words = checks.word_count(assemble(dossier, texts))
-    if words > checks.WORD_LIMIT:
-        lengths = ", ".join(f"{s} {checks.word_count(t)} words" for s, t in texts.items())
-        out.append(f"the note is {words} words and the limit is {checks.WORD_LIMIT}; "
-                   f"cut {words - checks.WORD_LIMIT} words or more "
-                   f"(your sections ran: {lengths})")
     return out
+
+
+def _length_failure(dossier: dict, texts: dict[str, str]) -> list[str]:
+    words = checks.word_count(assemble(dossier, texts))
+    if words <= checks.WORD_LIMIT:
+        return []
+    lengths = ", ".join(f"{s} {checks.word_count(t)} words" for s, t in texts.items())
+    return [f"the note is {words} words and the limit is {checks.WORD_LIMIT}; "
+            f"cut {words - checks.WORD_LIMIT} words or more "
+            f"(your sections ran: {lengths})"]
+
+
+# A sentence ends at . ! or ? followed by space and a capital, quote or bracket.
+# "U.S. equities" does not split: a lower-case letter follows.
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z\"\u201c(])")
+
+
+def trim_to_limit(dossier: dict, texts: dict[str, str]) -> tuple[dict[str, str], int]:
+    """Drop closing sentences, longest section first, until the body fits.
+
+    The last resort, after the writer has been asked twice. The writer is told
+    to lead each section with what matters most, so what goes is the tail. A
+    section is never cut below one sentence; if the note still does not fit,
+    the caller refuses it.
+    """
+    parts = {s: _SENTENCE_END.split(t.strip()) for s, t in texts.items()}
+    removed = 0
+
+    def joined() -> dict[str, str]:
+        return {s: " ".join(p) for s, p in parts.items()}
+
+    while checks.word_count(assemble(dossier, joined())) > checks.WORD_LIMIT:
+        cuttable = [s for s, p in parts.items() if len(p) > 1]
+        if not cuttable:
+            break
+        longest = max(cuttable, key=lambda s: checks.word_count(" ".join(parts[s])))
+        parts[longest].pop()
+        removed += 1
+    return joined(), removed
 
 
 def compose(client, dossier: dict) -> Result:
@@ -213,10 +266,16 @@ def compose(client, dossier: dict) -> Result:
             texts, cost = write_sections(client, dossier, feedback)
             result.attempts += 1
             result.cost += cost
-            result.failures = _failures(dossier, texts)
+            result.failures = (_content_failures(dossier, texts)
+                               + _length_failure(dossier, texts))
             if not result.failures:
                 break
             feedback = "\n".join(f"- {f}" for f in result.failures)
+        if result.failures and not _content_failures(dossier, texts):
+            # Only too long, twice. Cut closing sentences; the result is
+            # checked again, and a figure can only leave a note this way.
+            texts, result.trimmed = trim_to_limit(dossier, texts)
+            result.failures = _length_failure(dossier, texts)
         if result.failures:
             return result
     result.markdown = (assemble(dossier, texts) + "\n" + sources_block(dossier)).rstrip() + "\n"

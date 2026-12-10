@@ -231,8 +231,17 @@ or a count ("four commitments") is allowed only if the dossier already
 carries it. So the dossier supplies the obvious ones ready-made: the number
 and total of commitments per asset class, and each return's gap to its
 benchmark. **Word check.** The body must be 500 words or fewer. On either failure the note is re-requested once with
-the failure named; if it fails again, nothing is saved for that plan and the
-run reports it. A failed check is never downgraded to a warning.
+the failure named. If the number check fails again, nothing is saved for that
+plan and the run reports it.
+
+**Changed after the first real runs (2026-12-09).** The writer overshot its
+word target on every attempt, even aimed at 80% of the room with a cap per
+section, so "refuse on the second over-length attempt" refused half the notes.
+A note that is *only* too long after the retry now has closing sentences cut
+by code, longest section first, until it fits; it is then checked again and
+the run reports how many sentences were cut. Trimming can remove a figure but
+never add one, so the number check is not weakened. A failed check is still
+never downgraded to a warning: a note is saved only if it passes both.
 
 ### Output
 
