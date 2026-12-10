@@ -246,3 +246,11 @@ def test_an_unsupported_benchmark_is_blanked_and_the_return_kept(session):
     d = build_dossier(session, "fdny_pension", RUN)
     assert [(r["return_pct"], r["benchmark_pct"]) for r in d["performance"]["rows"]] == [(22.98, None)]
     assert d["counts"]["unverified_benchmarks"] == 1
+
+
+def test_a_benchmarks_spread_is_not_left_to_be_read_as_a_margin():
+    """ "Outperformed HFRI FOF Conservative Index +1%" names the benchmark (index
+    plus 1%). The Fire note said the fund beat the index "by about 1%"."""
+    from yearnotes.dossier import view_only
+    assert view_only("Outperformed HFRI FOF Conservative Index +1%") == "Outperformed HFRI FOF Conservative Index"
+    assert view_only("Outperformed the HFRI FoF + 100 bps benchmark") == "Outperformed the HFRI FoF benchmark"

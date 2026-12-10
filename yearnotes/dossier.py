@@ -49,6 +49,8 @@ def view_only(note: str) -> str | None:
     """
     kept = []
     for clause in re.split(r";", note):
+        # "Index +1%" is the benchmark's name; the writer read it as a 1% margin.
+        clause = re.sub(r"\s+\+\s?\d[\d.]*\s?(?:%|bps?\b|basis\s+points?)", "", clause, flags=re.I)
         clause = _BY_FIGURE.sub("", clause).strip(" ,.")
         if clause and _VIEW.search(clause) and not _HAS_FIGURE.search(clause):
             kept.append(clause)
