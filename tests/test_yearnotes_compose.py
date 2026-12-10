@@ -216,3 +216,7 @@ def test_prompt_gives_each_section_a_cap():
     assert set(caps) == {"performance", "investments"}
     assert sum(caps.values()) <= int((500 - word_count(assemble(d, {}))) * 0.8)
     assert f"performance: at most {caps['performance']} words" in prompt
+
+
+def test_writer_is_told_how_to_treat_a_commitment_with_no_amount():
+    assert "no amount" in compose_mod._SYSTEM and "sized commitments only" in compose_mod._SYSTEM

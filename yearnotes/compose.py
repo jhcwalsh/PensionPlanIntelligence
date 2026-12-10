@@ -54,6 +54,9 @@ Rules:
 - New investments: name the managers and funds with their amounts, grouped by
   asset class, largest first. Use the totals given. If there are too many to
   name, name the largest and say how many there were using the count given.
+  A commitment with no amount is named without one; never give it another
+  fund's figure. Where a class has unsized rows, its total covers the sized
+  commitments only, so say so ("$X across the N with a disclosed size").
 - IPS changes: report only an actual change to the investment policy, the
   target allocation, a policy range or a benchmark, adopted or formally
   proposed in the period. A statement of an existing limit, target or

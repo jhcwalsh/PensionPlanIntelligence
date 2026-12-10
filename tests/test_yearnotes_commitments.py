@@ -92,3 +92,57 @@ def test_totals():
             {"asset_class": "private_equity", "amount_millions": None}]
     assert totals(rows) == {"private_equity": {"count": 3, "total_millions": 335.5, "unsized": 1}}
     assert totals([]) == {}
+
+
+# --- found reading the first real notes, 2026-12-09 --------------------------
+
+def shared(session, name, amount, quotes, first_seen="2026-03-01"):
+    """A Comptroller row found in several funds' documents; ``quotes`` maps doc -> quote."""
+    session.add(FundCommitment(
+        plan_id=COMP, manager_canonical="Mgr", fund_name_raw=name, asset_class="private_equity",
+        amount_millions=amount, status="approved", first_seen=first_seen, last_seen=first_seen,
+        evidence=json.dumps([{"document_id": d.id, "quote": q} for d, q in quotes])))
+    session.commit()
+
+
+def test_a_shared_row_gives_its_amount_only_to_the_fund_whose_document_states_it(session):
+    """One Comptroller row carries one amount. The NYCERS and Fire notes both
+    showed $256.5m to the same KKR fund; DIF's $234.7m was the Teachers' fund's."""
+    plans(session)
+    police = doc(session, COMP, POLICE_REPORT, doc_type="performance")
+    fire = doc(session, COMP, FIRE_REPORT, doc_type="performance")
+    shared(session, "KKR XIV", 256.5, [
+        (police, "Committed $256.5 million to KKR North America Fund XIV"),
+        (fire, "New private equity commitments including KKR North America Fund XIV")])
+    amount = lambda plan: new_commitments(session, plan, START, RUN)[0]["amount_millions"]
+    assert amount("nycppf") == 256.5
+    assert amount("fdny_pension") is None
+
+
+def test_a_row_found_only_in_one_funds_documents_keeps_its_amount(session):
+    plans(session)
+    fire = doc(session, COMP, FIRE_REPORT, doc_type="performance")
+    shared(session, "Solo", 40.0, [(fire, "New commitment to Solo Fund")])
+    assert new_commitments(session, "fdny_pension", START, RUN)[0]["amount_millions"] == 40.0
+
+
+def test_a_shared_row_is_dated_by_this_funds_own_documents(session):
+    plans(session)
+    police = doc(session, COMP, POLICE_REPORT, doc_type="performance")       # dated 2026-09-30
+    old_fire = doc(session, COMP, "Monthly-Performance-Review-Material_09-2025-FIRE.pdf",
+                   doc_type="performance")                                    # dated 2025-09-30
+    shared(session, "Shared", 10.0, [(police, "x"), (old_fire, "y")], first_seen="2025-09-30")
+    assert new_commitments(session, "nycppf", START, RUN)[0]["date"] == date(2026, 9, 30)
+    assert new_commitments(session, "fdny_pension", START, RUN) == []         # theirs was last year
+
+
+def test_unsized_rows_are_counted_but_not_summed():
+    rows = [{"asset_class": "private_equity", "amount_millions": None},
+            {"asset_class": "private_equity", "amount_millions": 40.0}]
+    assert totals(rows)["private_equity"] == {"count": 2, "total_millions": 40.0, "unsized": 1}
+
+
+def test_a_class_with_no_sized_rows_has_no_total():
+    """Zero would read as "$0 committed"; there is simply no figure."""
+    rows = [{"asset_class": "real_estate", "amount_millions": None}]
+    assert totals(rows)["real_estate"] == {"count": 1, "total_millions": None, "unsized": 1}
