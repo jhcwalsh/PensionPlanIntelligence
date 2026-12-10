@@ -12,6 +12,7 @@
 - Task 2: `yearnotes/sources.py` sets the 12-month window and picks a plan's documents, adding a city fund's Comptroller documents; a document's place in time and the date its figures run to are kept separate.
 - Task 3: `yearnotes/performance.py`. An ordinary plan reads the horizon table; a city fund is read report by report from its own Comptroller documents, keeping the benchmark and the gap to it.
 - Task 4: `yearnotes/commitments.py`. Approved commitments in the five private-market and hedge fund classes, dated inside the window; a city fund takes the Comptroller rows whose evidence documents name it.
+- Task 5: `plan_note_fact_reads` table and `yearnotes/facts.py`. Haiku reads each board document once for IPS, staffing and other facts; cached by document and prompt hash; every item's quote is checked against the text; short documents cost nothing; the budget stops the run before the next document.
 
 **Why**
 - James chose the mix: performance and commitments from data already extracted; a cached Haiku re-read of

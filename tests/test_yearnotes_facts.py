@@ -1,0 +1,124 @@
+"""The cached re-read that finds IPS, staffing and other facts."""
+import json
+from datetime import date
+from decimal import Decimal
+
+from database import PlanNoteFactRead
+from tests.yearnotes_helpers import POLICE_PACK, POLICE_REPORT, doc, plans
+from yearnotes import facts
+
+COMP = "nycrs_comptroller"
+LONG = ("The Board approved the hiring of Jane Doe as Chief Investment Officer. " * 20)
+
+
+class _Exploding:
+    class messages:
+        @staticmethod
+        def create(**kwargs):
+            raise AssertionError("a paid call was made")
+
+
+EXPLODING_CLIENT = _Exploding()
+
+
+def minutes(session, name="m.pdf", text=LONG, pages=10, meeting=date(2026, 7, 29)):
+    return doc(session, "nystrs", name, doc_type="minutes", meeting=meeting,
+               text=text, pages=pages)
+
+
+def test_quote_check_ignores_whitespace_and_case():
+    text = "The Board   approved the hiring of\nJane Doe as Chief Investment Officer."
+    kept, dropped = facts.verify_quotes(
+        [{"category": "staffing", "text": "x", "quote": "approved the hiring of jane doe"},
+         {"category": "staffing", "text": "y", "quote": "John Roe resigned"},
+         {"category": "staffing", "text": "z", "quote": "   "}], text)
+    assert [i["text"] for i in kept] == ["x"] and dropped == 2
+
+
+def test_read_is_cached_per_document(session):
+    d = minutes(session)
+    first = facts.read_pending(session, None, [d], budget=Decimal("5"))
+    second = facts.read_pending(session, EXPLODING_CLIENT, [d], budget=Decimal("5"))
+    assert (first["read"], second["read"]) == (1, 0)
+    assert session.query(PlanNoteFactRead).count() == 1
+    assert facts.pending(session, [d]) == []
+
+
+def test_short_or_missing_text_costs_nothing(session):
+    docs = [minutes(session, "a.pdf", text=None), minutes(session, "b.pdf", text=""),
+            minutes(session, "c.pdf", text="Agenda notice")]
+    out = facts.read_pending(session, EXPLODING_CLIENT, docs, budget=Decimal("1"))
+    assert out["read"] == 0 and out["skipped_short"] == 3 and out["unread"] == []
+    assert facts.pending(session, docs) == []
+    assert facts.facts_for(session, docs) == []
+
+
+def test_budget_stops_before_the_next_document(session):
+    docs = [minutes(session, f"{i}.pdf", pages=400) for i in range(3)]
+    out = facts.read_pending(session, None, docs, budget=Decimal("0.01"))
+    assert out["read"] == 0 and sorted(out["unread"]) == sorted(d.id for d in docs)
+    assert len(facts.pending(session, docs)) == 3
+
+
+def test_budget_counts_what_was_already_spent(session):
+    d = minutes(session, pages=10)
+    out = facts.read_pending(session, None, [d], budget=Decimal("1"), spent=Decimal("1"))
+    assert out["unread"] == [d.id]
+
+
+def test_annual_reports_and_monthly_reports_are_not_read(session):
+    plans(session)
+    cafr = doc(session, "nystrs", "acfr.pdf", doc_type="cafr", text=LONG)
+    report = doc(session, COMP, POLICE_REPORT, doc_type="performance", text=LONG)
+    pack = doc(session, COMP, POLICE_PACK, doc_type="agenda", text=LONG)
+    assert facts.pending(session, [cafr, report, pack]) == [pack]
+
+
+def test_changing_the_prompt_makes_documents_pending_again(session, monkeypatch):
+    d = minutes(session)
+    facts.read_pending(session, None, [d], budget=Decimal("5"))
+    monkeypatch.setattr(facts, "_SYSTEM", facts._SYSTEM + " Changed.")
+    assert facts.pending(session, [d]) == [d]
+
+
+def test_facts_for_carries_document_and_date(session):
+    d = minutes(session)
+    facts.read_pending(session, None, [d], budget=Decimal("5"))
+    items = facts.facts_for(session, [d])
+    assert len(items) == 1
+    assert items[0]["document_id"] == d.id and items[0]["date"] == date(2026, 7, 29)
+    assert items[0]["category"] == "other" and items[0]["quote"] in " ".join(LONG.split())
+
+
+def test_facts_are_newest_first(session):
+    old = minutes(session, "old.pdf", meeting=date(2026, 1, 28))
+    new = minutes(session, "new.pdf", meeting=date(2026, 10, 28))
+    facts.read_pending(session, None, [old, new], budget=Decimal("5"))
+    assert [i["document_id"] for i in facts.facts_for(session, [old, new])] == [new.id, old.id]
+
+
+def test_malformed_items_are_discarded():
+    raw = json.dumps([
+        {"category": "staffing", "text": "Kept.", "quote": "q"},
+        {"category": "performance", "text": "Wrong category.", "quote": "q"},
+        {"category": "ips", "text": "", "quote": "q"},
+        {"category": "ips", "text": "No quote."},
+        "junk"])
+    assert [i["text"] for i in facts.parse_items(raw)] == ["Kept."]
+    assert [i["text"] for i in facts.parse_items("```json\n" + raw + "\n```")] == ["Kept."]
+
+
+def test_unparseable_answer_is_an_error_not_an_empty_read():
+    import pytest
+    with pytest.raises(ValueError):
+        facts.parse_items("I could not find anything.")
+
+
+def test_long_text_is_read_in_chunks():
+    assert [len(c) for c in facts.chunks("x" * 350_000)] == [150_000, 150_000, 50_000]
+
+
+def test_estimate_scales_with_pages(session):
+    small, big = minutes(session, "s.pdf", pages=10), minutes(session, "b.pdf", pages=400)
+    assert facts.estimate([big]) > facts.estimate([small]) > 0
+    assert facts.estimate([]) == 0

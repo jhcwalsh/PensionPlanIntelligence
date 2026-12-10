@@ -608,6 +608,30 @@ class FundActionExtract(Base):
     created_at = Column(DateTime(timezone=True), default=_utcnow, nullable=False)
 
 
+class PlanNoteFactRead(Base):
+    """Cache of one document's year-note facts (IPS, staffing, other).
+
+    Keyed by document and by a hash of the model and prompt, so a document is
+    paid for once per prompt version. Editing the prompt in yearnotes/facts.py
+    makes every document pending again. A document too short to be worth
+    reading gets a row with an empty list, so it is not examined twice.
+    """
+    __tablename__ = "plan_note_fact_reads"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    document_id = Column(Integer, ForeignKey("documents.id"), nullable=False, index=True)
+    prompt_hash = Column(String(40), nullable=False)
+    items_json = Column(Text, nullable=False)        # JSON list of {category, text, quote}
+    dropped_quotes = Column(Integer, default=0)      # items whose quote was not in the text
+    model = Column(String(64))
+    cost_usd = Column(Numeric(10, 6))
+    created_at = Column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("document_id", "prompt_hash", name="uq_plan_note_fact_read"),
+    )
+
+
 class Fund(Base):
     """One canonical fund (manager + series + number). Rebuilt wholesale by
     funds/build.py, so ids are not stable across rebuilds — refer to funds
