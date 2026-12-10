@@ -61,6 +61,58 @@ def label_date(period: str | None) -> date | None:
         return None
 
 
+# The shared class mapping files some programme totals as the total fund
+# ("Total Private Equity" -> total). NYSTRS's first note led with its private
+# equity return as the fund's. A label that names another class is not the fund.
+_OTHER_CLASS = re.compile(
+    r"\b(equit(?:y|ies)|private|debt|credit|estate|cre|fixed|income|bonds?|"
+    r"infrastructure|hedge|real|assets?|cash|venture|buyouts?|alternatives?|"
+    r"domestic|international|global|emerging|opportunistic|lending)\b", re.I)
+
+
+def names_another_class(label: str | None) -> bool:
+    return bool(_OTHER_CLASS.search(label or ""))
+
+
+def _items(payload) -> list[dict]:
+    try:
+        items = json.loads(payload or "[]")
+    except ValueError:
+        return []
+    return [i for i in items if isinstance(i, dict)] if isinstance(items, list) else []
+
+
+def _mislabelled_totals(session, rows: list[dict], class_map) -> set[int]:
+    """Indexes of table rows marked total whose source item names another class.
+
+    The table does not keep the source's own label, so each total row is traced
+    back through its document to the item with the same return. A row that
+    cannot be traced is kept.
+    """
+    ids = {r["document_id"] for r in rows if r["asset_class"] == "total" and r["document_id"]}
+    if not ids:
+        return set()
+    labels: dict[int, list[tuple[float, str]]] = {}
+    for query in (session.query(Summary.document_id, Summary.performance_data)
+                  .filter(Summary.document_id.in_(ids)),
+                  session.query(DocumentSectionRead.document_id, DocumentSectionRead.returns_json)
+                  .filter(DocumentSectionRead.document_id.in_(ids))):
+        for doc_id, payload in query:
+            for it in _items(payload):
+                raw, ret = it.get("asset_class") or "", _as_float(it.get("return_pct"))
+                if ret is not None and canonical(raw, class_map) == "total":
+                    labels.setdefault(doc_id, []).append((ret, raw))
+    bad = set()
+    for n, r in enumerate(rows):
+        if r["asset_class"] != "total":
+            continue
+        found = [raw for ret, raw in labels.get(r["document_id"], [])
+                 if abs(ret - r["return_pct"]) < 1e-9]
+        if found and all(names_another_class(raw) for raw in found):
+            bad.add(n)
+    return bad
+
+
 def _rows_from_payload(payload, class_map, as_of: date, doc_id: int, kind: str,
                        dated_doc: bool = True) -> list[dict]:
     try:
@@ -80,6 +132,8 @@ def _rows_from_payload(payload, class_map, as_of: date, doc_id: int, kind: str,
         asset_class = canonical(it.get("asset_class") or "", class_map)
         ret = _as_float(it.get("return_pct"))
         if not horizon or not asset_class or ret is None:
+            continue
+        if asset_class == "total" and names_another_class(it.get("asset_class")):
             continue
         bench = _as_float(it.get("benchmark_pct"))
         rows.append({
@@ -155,6 +209,8 @@ def performance_rows(session, plan_id: str, source_set, start: date,
         rows = [r for r in rows if r["asset_class"] != "total" or r["date_known"]]
     else:
         rows = _table_rows(session, plan_id, start)
+        bad = _mislabelled_totals(session, rows, class_map or load_class_map())
+        rows = [r for n, r in enumerate(rows) if n not in bad]
 
     best: dict[tuple, dict] = {}
     for r in rows:

@@ -184,3 +184,47 @@ def test_a_total_fund_figure_of_unknown_date_is_not_used(session):
                               item(6.0, asset_class="Private Equity", period="ITD IRR%")])
     rows = rows_for(session, "nycppf")
     assert [(r["asset_class"], r["return_pct"]) for r in rows] == [("private_equity", 6.0)]
+
+
+# --- "Total Private Equity" is not the total fund ----------------------------
+
+MISMAP = {"Total Private Equity": {"canonical": "total"},
+          "Private Equity": {"canonical": "private_equity"}}
+
+
+def test_names_another_class():
+    from yearnotes.performance import names_another_class
+    for label in ("Total Private Equity", "Total Equity Composite", "Total CRE Debt Portfolio",
+                  "Total Fixed Income", "Total Real Assets", "Total Hedge Funds"):
+        assert names_another_class(label), label
+    for label in ("Total Fund", "Total Plan", "TOTAL FIRE", "Total Fund (Market Value)",
+                  "Composite", "Total Portfolio", "NYCERS Total"):
+        assert not names_another_class(label), label
+
+
+def test_city_fund_row_mapped_to_total_but_naming_another_class_is_dropped(session):
+    report = doc(session, COMP, FIRE_REPORT, doc_type="performance")
+    summarise(session, report, [item(13.5, asset_class="Total Private Equity", period="1 Year"),
+                                item(9.0, asset_class="Total Fund", period="1 Year")])
+    sset = sources.source_documents(session, "fdny_pension", START, RUN)
+    rows = performance_rows(session, "fdny_pension", sset, START, class_map=MISMAP)
+    assert [(r["asset_class"], r["return_pct"]) for r in rows] == [("total", 9.0)]
+
+
+def test_ordinary_plan_total_row_that_was_really_another_class_is_dropped(session):
+    """NYSTRS's first note led with "the total fund returned 13.5%": the private
+    equity programme's return, filed as the total by the shared class mapping."""
+    plans(session, "nystrs")
+    minutes = doc(session, "nystrs", "minutes.pdf", doc_type="minutes", meeting=date(2026, 10, 28))
+    summarise(session, minutes, [item(13.5, asset_class="Total Private Equity", period="FY2026")])
+    other = doc(session, "nystrs", "july.pdf", doc_type="minutes", meeting=date(2026, 7, 29))
+    summarise(session, other, [item(10.2, asset_class="Total Fund", period="1 Year")])
+    for ret, d, hk in ((13.5, minutes, "annual"), (10.2, other, "3y"), (7.0, None, "5y")):
+        session.add(PlanAssetClassHorizon(
+            plan_id="nystrs", asset_class="total", horizon_key=hk, return_pct=ret,
+            as_of_date=date(2026, 7, 29), period_end="2026Q2", source="board_doc",
+            period_label="x", document_id=d.id if d else None))
+    session.commit()
+    sset = sources.source_documents(session, "nystrs", START, RUN)
+    rows = performance_rows(session, "nystrs", sset, START, class_map=MISMAP)
+    assert sorted(r["return_pct"] for r in rows) == [7.0, 10.2]     # untraceable rows are kept

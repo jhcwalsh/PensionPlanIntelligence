@@ -224,3 +224,7 @@ def test_writer_is_told_how_to_treat_a_commitment_with_no_amount():
 
 def test_writer_is_told_not_to_date_a_figure_whose_date_is_unknown():
     assert '"date_known" is false' in compose_mod._SYSTEM
+
+
+def test_writer_is_told_what_to_do_with_no_total_fund_row():
+    assert "no total-fund return for the period" in compose_mod._SYSTEM

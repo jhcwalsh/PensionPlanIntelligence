@@ -53,6 +53,10 @@ Rules:
   from the section's "as_of", say what date it runs to. Where a row's
   "date_known" is false its "as_of" is only a meeting date: prefer rows
   whose date is known, and if you use one give no end date for it.
+  If there is no row for asset class "total", say the documents held give
+  no total-fund return for the period, then give the annual report's
+  total-fund figure with its fiscal year if there is one. Never present an
+  asset class's or a programme's return as the fund's.
 - New investments: name the managers and funds with their amounts, grouped by
   asset class, largest first. Use the totals given. If there are too many to
   name, name the largest and say how many there were using the count given.
