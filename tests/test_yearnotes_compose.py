@@ -228,3 +228,25 @@ def test_writer_is_told_not_to_date_a_figure_whose_date_is_unknown():
 
 def test_writer_is_told_what_to_do_with_no_total_fund_row():
     assert "no total-fund return for the period" in compose_mod._SYSTEM
+
+
+# --- final review, 2026-12-10 ------------------------------------------------
+
+def test_sentences_are_not_split_inside_an_abbreviation():
+    parts = compose_mod.sentences("It beat the U.S. Equity benchmark. Dr. Smith joined Acme Inc. "
+                                  "Then No. 3 fund closed. It gained 1.5 billion. The end.")
+    assert parts == ["It beat the U.S. Equity benchmark.", "Dr. Smith joined Acme Inc. Then No. 3 fund closed.",
+                     "It gained 1.5 billion.", "The end."]
+
+
+def test_a_trimmed_note_is_checked_for_figures_again(monkeypatch):
+    """A cut sentence can take away the loss word that excused a figure's sign."""
+    seen = []
+    real = compose_mod._content_failures
+    monkeypatch.setattr(compose_mod, "_content_failures",
+                        lambda d, t: seen.append(1) or real(d, t))
+    text = _sentences(60)
+    fake, _ = writer(text, text)
+    monkeypatch.setattr(compose_mod, "write_sections", fake)
+    r = compose(None, dossier())
+    assert r.trimmed > 0 and len(seen) >= 4          # each attempt, the gate, and after the trim

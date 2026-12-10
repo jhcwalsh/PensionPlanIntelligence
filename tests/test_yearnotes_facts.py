@@ -45,10 +45,9 @@ def test_read_is_cached_per_document(session):
 
 
 def test_short_or_missing_text_costs_nothing(session):
-    docs = [minutes(session, "a.pdf", text=None), minutes(session, "b.pdf", text=""),
-            minutes(session, "c.pdf", text="Agenda notice")]
+    docs = [minutes(session, "c.pdf", text="Agenda notice"), minutes(session, "d.pdf", text="x " * 40)]
     out = facts.read_pending(session, EXPLODING_CLIENT, docs, budget=Decimal("1"))
-    assert out["read"] == 0 and out["skipped_short"] == 3 and out["unread"] == []
+    assert out["read"] == 0 and out["skipped_short"] == 2 and out["unread"] == []
     assert facts.pending(session, docs) == []
     assert facts.facts_for(session, docs) == []
 
@@ -167,3 +166,37 @@ def test_two_garbled_answers_is_still_an_error(monkeypatch):
     with pytest.raises(ValueError):
         facts.read_text(client, LONG)
     assert len(calls) == 2
+
+
+# --- final review, 2026-12-10 ------------------------------------------------
+
+def test_a_document_not_yet_extracted_is_not_cached_as_empty(session):
+    """With OCR off a scanned pack has no text yet. Cached as "nothing found",
+    it would never be read once its text arrived."""
+    d = minutes(session, "scan.pdf", text=None)               # extraction_status "pending"
+    out = facts.read_pending(session, EXPLODING_CLIENT, [d], budget=Decimal("1"))
+    assert out["not_extracted"] == [d.id] and out["skipped_short"] == 0 and out["unread"] == []
+    assert facts.pending(session, [d]) == [d]
+
+
+def test_the_cost_of_a_failed_read_is_still_counted(session, monkeypatch):
+    monkeypatch.setenv("LLM_MODE", "live")
+    client, calls = _client("nonsense", "more nonsense")
+    d = minutes(session)
+    out = facts.read_pending(session, client, [d], budget=Decimal("1"))
+    assert out["unread"] == [d.id] and len(out["errors"]) == 1
+    assert out["spent"] > 0
+
+
+def test_estimate_uses_the_text_length_when_it_is_known():
+    class D:
+        page_count = None
+    small, big = facts.estimate([D()]), facts.estimate([D()], chars=2_000_000)
+    assert big > small * 10
+    assert facts.estimate([D()], chars=4_000) < small
+
+
+def test_budget_check_uses_the_real_length_of_a_document_with_no_page_count(session):
+    d = minutes(session, text="The Board met. " * 100_000, pages=None)      # 1.5m characters
+    out = facts.read_pending(session, EXPLODING_CLIENT, [d], budget=Decimal("0.05"))
+    assert out["unread"] == [d.id]

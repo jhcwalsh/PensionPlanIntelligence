@@ -12,6 +12,7 @@
   2-3, `12.03.2026-` dates parse, and seven missed 2026 documents were backfilled.
 - Spec and plan in `docs/superpowers/`; how-to and traps in CLAUDE.md "Plan year notes".
 - `.gitattributes` marks `*.pdf` binary: these are the first PDFs in git and autocrlf saw them as text.
+- Independent review: the number check could accept wrong figures (digits from filenames and urls, a fact's unverified paraphrase, $1.2 billion against a held 1.2, a sign excused by a nearby 'under', a figure hidden after a month name). All closed, plus: unextracted documents no longer cached as empty, a failed read's cost counted, budget priced from text length, label dates take a range's end, genuine 'Total Plan Assets' labels kept, trimming never splits 'U.S. Equity'.
 
 **Why**
 - James chose: performance and commitments from data already extracted, one cached Haiku read per

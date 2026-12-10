@@ -228,3 +228,19 @@ def test_ordinary_plan_total_row_that_was_really_another_class_is_dropped(sessio
     sset = sources.source_documents(session, "nystrs", START, RUN)
     rows = performance_rows(session, "nystrs", sset, START, class_map=MISMAP)
     assert sorted(r["return_pct"] for r in rows) == [7.0, 10.2]     # untraceable rows are kept
+
+
+# --- final review, 2026-12-10 ------------------------------------------------
+
+def test_label_date_of_a_range_is_its_end():
+    from yearnotes.performance import label_date
+    assert label_date("7/1/2025 - 6/30/2026") == date(2026, 6, 30)
+    assert label_date("FYTD (July 1, 2025 to March 31, 2026)") == date(2026, 3, 31)
+
+
+def test_genuine_total_fund_labels_are_kept():
+    from yearnotes.performance import names_another_class
+    for label in ("Total Plan Assets", "Total Assets", "Total Fund - Real Return",
+                  "Total Fund (Net of Fees)", "Total System", "Total Portfolio Composite"):
+        assert not names_another_class(label), label
+    assert names_another_class("Total Real Assets") and names_another_class("Total Fixed Income")

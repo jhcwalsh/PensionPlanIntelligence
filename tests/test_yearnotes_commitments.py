@@ -90,7 +90,7 @@ def test_totals():
     rows = [{"asset_class": "private_equity", "amount_millions": 256.5},
             {"asset_class": "private_equity", "amount_millions": 79.0},
             {"asset_class": "private_equity", "amount_millions": None}]
-    assert totals(rows) == {"private_equity": {"count": 3, "total_millions": 335.5, "unsized": 1}}
+    assert totals(rows) == {"private_equity": {"count": 3, "sized": 2, "total_millions": 335.5, "unsized": 1}}
     assert totals([]) == {}
 
 
@@ -139,10 +139,16 @@ def test_a_shared_row_is_dated_by_this_funds_own_documents(session):
 def test_unsized_rows_are_counted_but_not_summed():
     rows = [{"asset_class": "private_equity", "amount_millions": None},
             {"asset_class": "private_equity", "amount_millions": 40.0}]
-    assert totals(rows)["private_equity"] == {"count": 2, "total_millions": 40.0, "unsized": 1}
+    assert totals(rows)["private_equity"] == {"count": 2, "sized": 1, "total_millions": 40.0, "unsized": 1}
 
 
 def test_a_class_with_no_sized_rows_has_no_total():
     """Zero would read as "$0 committed"; there is simply no figure."""
     rows = [{"asset_class": "real_estate", "amount_millions": None}]
-    assert totals(rows)["real_estate"] == {"count": 1, "total_millions": None, "unsized": 1}
+    assert totals(rows)["real_estate"] == {"count": 1, "sized": 0, "total_millions": None, "unsized": 1}
+
+
+def test_totals_say_how_many_rows_were_sized():
+    """NYSTRS's note said "$784 million across the six with a disclosed size"; it was five."""
+    rows = [{"asset_class": "private_equity", "amount_millions": a} for a in (200.0, 84.0, None)]
+    assert totals(rows)["private_equity"] == {"count": 3, "sized": 2, "total_millions": 284.0, "unsized": 1}

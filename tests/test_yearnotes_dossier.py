@@ -74,7 +74,7 @@ def test_performance_and_investments_sections(session):
     assert d["investments"]["as_of"] == "2026-03-01"
     assert d["investments"]["rows"][0]["asset_class"] == "Private equity"
     assert d["investments"]["totals"] == {
-        "Private equity": {"count": 1, "total_millions": 256.5, "unsized": 0}}
+        "Private equity": {"count": 1, "sized": 1, "total_millions": 256.5, "unsized": 0}}
 
 
 def test_first_ips_version_is_not_a_change(session):

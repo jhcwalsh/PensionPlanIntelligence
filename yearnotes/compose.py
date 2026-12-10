@@ -243,6 +243,20 @@ def _length_failure(dossier: dict, texts: dict[str, str]) -> list[str]:
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z\"\u201c(])")
 
 
+_ABBREVIATION = re.compile(r"(?:\b[A-Z]|\b(?:Dr|Mr|Mrs|Ms|Inc|No|St|Jr|Sr|Co|Corp|Ltd|vs|approx))\.$")
+
+
+def sentences(text: str) -> list[str]:
+    """Split into sentences, never inside "U.S. Equity", "Dr. Smith" or "No. 3"."""
+    out: list[str] = []
+    for part in _SENTENCE_END.split(text.strip()):
+        if out and _ABBREVIATION.search(out[-1]):
+            out[-1] += " " + part
+        else:
+            out.append(part)
+    return out
+
+
 def trim_to_limit(dossier: dict, texts: dict[str, str]) -> tuple[dict[str, str], int]:
     """Drop closing sentences, longest section first, until the body fits.
 
@@ -251,7 +265,7 @@ def trim_to_limit(dossier: dict, texts: dict[str, str]) -> tuple[dict[str, str],
     section is never cut below one sentence; if the note still does not fit,
     the caller refuses it.
     """
-    parts = {s: _SENTENCE_END.split(t.strip()) for s, t in texts.items()}
+    parts = {s: sentences(t) for s, t in texts.items()}
     removed = 0
 
     def joined() -> dict[str, str]:
@@ -285,7 +299,10 @@ def compose(client, dossier: dict) -> Result:
             # Only too long, twice. Cut closing sentences; the result is
             # checked again, and a figure can only leave a note this way.
             texts, result.trimmed = trim_to_limit(dossier, texts)
-            result.failures = _length_failure(dossier, texts)
+            # Both checks again: a cut sentence can take with it the loss
+            # word that excused a figure's sign.
+            result.failures = (_content_failures(dossier, texts)
+                               + _length_failure(dossier, texts))
         if result.failures:
             return result
     result.markdown = (assemble(dossier, texts) + "\n" + sources_block(dossier)).rstrip() + "\n"

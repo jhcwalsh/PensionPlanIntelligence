@@ -43,14 +43,15 @@ _LABEL_WORDS = re.compile(
 def label_date(period: str | None) -> date | None:
     """The date a period label says its figure runs to ("ended 6/30/26"), if any."""
     period = period or ""
-    m = _LABEL_DATE.search(period)
+    # The last date in the label: "7/1/2025 - 6/30/2026" runs to the second.
+    m = next(iter(reversed(list(_LABEL_DATE.finditer(period)))), None)
     if m:
         month, day, year = int(m.group(1)), int(m.group(2)), int(m.group(3))
         try:
             return date(year + 2000 if year < 100 else year, month, day)
         except ValueError:
             return None
-    m = _LABEL_WORDS.search(period)
+    m = next(iter(reversed(list(_LABEL_WORDS.finditer(period)))), None)
     if not m:
         return None
     month, year = _MONTHS[m.group(1)[:3].lower()], int(m.group(3))
@@ -70,8 +71,14 @@ _OTHER_CLASS = re.compile(
     r"domestic|international|global|emerging|opportunistic|lending)\b", re.I)
 
 
+_IS_THE_FUND = re.compile(r"\btotal\s+(?:fund|plan|portfolio|system|assets)\b", re.I)
+
+
 def names_another_class(label: str | None) -> bool:
-    return bool(_OTHER_CLASS.search(label or ""))
+    label = label or ""
+    if _IS_THE_FUND.search(label):          # "Total Plan Assets", "Total Fund - Real Return"
+        return False
+    return bool(_OTHER_CLASS.search(label))
 
 
 def _items(payload) -> list[dict]:

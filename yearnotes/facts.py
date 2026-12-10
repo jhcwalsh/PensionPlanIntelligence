@@ -36,6 +36,7 @@ OPERATION = "plan_notes:facts"
 
 _TOKENS_PER_PAGE = 800
 _DEFAULT_PAGES = 20
+_CHARS_PER_TOKEN = 3.5
 _OUTPUT_TOKENS = 600
 _MILLION = Decimal(1_000_000)
 
@@ -125,6 +126,14 @@ def _mock_items(text: str) -> list[dict]:
              "quote": " ".join(text.split())[:60]}]
 
 
+class ReadError(ValueError):
+    """An answer that could not be parsed, and what asking for it cost."""
+
+    def __init__(self, message: str, cost: Decimal):
+        super().__init__(message)
+        self.cost = cost
+
+
 def read_text(client, text: str) -> tuple[list[dict], Decimal]:
     """Items and cost for one document's text. Quotes are not yet checked."""
     if os.environ.get("LLM_MODE") == "mock":
@@ -143,9 +152,9 @@ def read_text(client, text: str) -> tuple[list[dict], Decimal]:
                 try:
                     items += parse_items(message_text(message))
                     break
-                except ValueError:
+                except ValueError as exc:
                     if attempt == 2:
-                        raise
+                        raise ReadError(str(exc), cost) from exc
     return items, cost
 
 
@@ -164,12 +173,21 @@ def pending(session, docs: list) -> list:
     return [d for d in board if d.id not in done]
 
 
-def estimate(docs: list) -> Decimal:
-    """What reading these would cost, from page counts. Deliberately generous."""
+def estimate(docs: list, chars: int | None = None) -> Decimal:
+    """What reading these would cost, from page counts. Deliberately generous.
+
+    ``chars`` is the text length of the one document given, when it is known.
+    A document with no page count is otherwise priced as 20 pages, which a
+    2m-character pack would exceed many times over.
+    """
     price = costs.PRICES[MODEL]
     total = Decimal(0)
     for d in docs:
-        tokens_in = (d.page_count or _DEFAULT_PAGES) * _TOKENS_PER_PAGE
+        by_text = int(chars / _CHARS_PER_TOKEN) if chars is not None else None
+        if d.page_count:
+            tokens_in = max(d.page_count * _TOKENS_PER_PAGE, by_text or 0)
+        else:
+            tokens_in = by_text if by_text is not None else _DEFAULT_PAGES * _TOKENS_PER_PAGE
         total += (tokens_in * price.input + _OUTPUT_TOKENS * price.output) / _MILLION
     return total
 
@@ -182,7 +200,7 @@ def read_pending(session, client, docs: list, budget: Decimal,
     budget, or an answer that could not be parsed. The caller must not write
     a note for a plan with unread documents.
     """
-    out = {"read": 0, "skipped_short": 0, "dropped_quotes": 0,
+    out = {"read": 0, "skipped_short": 0, "dropped_quotes": 0, "not_extracted": [],
            "spent": Decimal(0), "unread": [], "errors": []}
     todo = pending(session, docs)
     stopped = False
@@ -194,16 +212,22 @@ def read_pending(session, client, docs: list, budget: Decimal,
         text = (session.query(Document.extracted_text)
                 .filter(Document.id == d.id).scalar()) or ""
         if len(text.strip()) < MIN_CHARS:
+            if d.extraction_status != "done":
+                # No text *yet* (a scan waiting for OCR). Not cached, so it is
+                # looked at again next run, and not a reason to hold the note.
+                out["not_extracted"].append(d.id)
+                continue
             _store(session, d.id, [], 0, Decimal(0))
             out["skipped_short"] += 1
             continue
-        if spent + out["spent"] + estimate([d]) > budget:
+        if spent + out["spent"] + estimate([d], chars=len(text)) > budget:
             stopped = True
             out["unread"].append(d.id)
             continue
         try:
             items, cost = read_text(client, text)
         except ValueError as exc:
+            out["spent"] += getattr(exc, "cost", Decimal(0))     # paid for, though unusable
             out["errors"].append(f"document {d.id}: {exc}")
             out["unread"].append(d.id)
             continue

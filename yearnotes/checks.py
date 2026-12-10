@@ -25,13 +25,17 @@ WORD_LIMIT = 500
 _MONTHS = (r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|"
            r"aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)")
 _ORD = r"(?:st|nd|rd|th)"
+_UNIT_WORDS = r"billion|bn|million|mn|thousand|bps|bp|basis\s+points?|percent"
 
 # Spans that hold digits but make no numeric claim. Blanked before figures
 # are read. Order matters: whole dates go before the bare-month forms.
 _NOT_FIGURES = [re.compile(p, re.I) for p in (
     r"\b\d{4}-\d{2}-\d{2}\b",                                        # 2026-07-29
     rf"\b\d{{1,2}}{_ORD}?\s+{_MONTHS}\b\.?(?:,?\s+\d{{4}})?",          # 29 July 2026
-    rf"\b{_MONTHS}\b\.?\s+\d{{1,2}}{_ORD}?(?:,?\s+\d{{4}})?(?!\d)",    # July 29, 2026
+    # July 29, 2026 -- but not "June 8.1%", "March 1,200" or "may 25 million",
+    # where the number after the month is a figure and must be checked.
+    rf"\b{_MONTHS}\b\.?\s+\d{{1,2}}{_ORD}?(?![\d%]|[.,]\d|\s?(?:{_UNIT_WORDS})\b)"
+    rf"(?:,?\s+\d{{4}})?(?!\d)",
     rf"\b{_MONTHS}\b\.?\s+\d{{4}}\b",                                 # July 2026
     r"\bFY\s?\d{2,4}(?:[-/]\d{2,4})?\b",                             # FY2026, FY25-26
     r"\bfiscal(?:\s+year)?\s+\d{4}\b",
@@ -45,7 +49,7 @@ _FIGURE = re.compile(
     r"(?P<open>\()?(?P<sign>[-−–])?(?P<dollar>\$)?"
     r"(?P<num>\d[\d,]*(?:\.\d+)?)"
     r"(?P<close>\))?"
-    r"(?P<unit>%|\s?(?:billion|bn|million|mn|m|thousand|k|bps|bp)\b)?",
+    r"(?P<unit>%|\s?(?:billion|bn|million|mn|m|thousand|k|bps|bp|basis\s+points?)\b)?",
     re.I)
 
 _SCALES = {"billion": "billion", "bn": "billion", "million": "million", "mn": "million",
@@ -54,12 +58,16 @@ _SCALES = {"billion": "billion", "bn": "billion", "million": "million", "mn": "m
 _FACTORS = {"billion": (Decimal(1000), Decimal(10) ** 9),
             "million": (Decimal(1), Decimal(10) ** 6),
             "thousand": (Decimal("0.001"), Decimal(10) ** 3)}
-# A loss or a shortfall is often written without its minus sign.
-_DOWN = re.compile(r"\b(?:below|behind|under|lagg\w*|trail\w*|underperform\w*|fell|fall\w*|"
-                   r"lost|loss\w*|declin\w*|down|negative|drop\w*|short)\b", re.I)
+# A loss or a shortfall is often written without its minus sign ("fell 3.8%",
+# "trailing its benchmark by 1.87 points"). The word must come *before* the
+# figure: "gained 3.8%, behind its peers" is a claim of a gain.
+_DOWN = re.compile(r"\b(?:below|behind|lagg\w*|trail\w*|underperform\w*|fell|fall\w*|"
+                   r"lost|loss\w*|declin\w*|down|negative|drop\w*|slip\w*|shed)\b", re.I)
 _NEAR = 30
-# Keys whose numbers are identifiers, not facts the note may state.
-_ID_KEYS = {"document_id", "document_ids", "id"}
+# ...or directly after it, as the figure's own unit: "0.31 points behind".
+_DOWN_AFTER = re.compile(r"\s*(?:percentage\s+)?(?:points?|pts?)?\s*(?:behind|below|lower|short)\b", re.I)
+# Keys whose digits are identifiers or addresses, not facts the note may state.
+_ID_KEYS = {"document_id", "document_ids", "id", "filename", "url"}
 
 
 @dataclass(frozen=True)
@@ -91,7 +99,8 @@ def figures(text: str) -> list[Figure]:
         decimals = len(num.split(".")[1]) if "." in num else 0
         unit_raw = (m.group("unit") or "").strip().lower()
         scale = _SCALES.get(unit_raw)
-        unit = "%" if unit_raw == "%" else "bp" if unit_raw in ("bp", "bps") else None
+        unit = ("%" if unit_raw == "%"
+                else "bp" if unit_raw in ("bp", "bps") or unit_raw.startswith("basis") else None)
         bracketed = bool(m.group("open") and m.group("close"))
         if m.group("sign") or bracketed:
             value = -value
@@ -118,11 +127,15 @@ def pool(dossier) -> set[Decimal]:
             found.add(Decimal(str(node)))
         elif isinstance(node, str):
             for f in figures(node):
-                found.add(f.value)
-                if f.scale:                       # also in millions, as amounts are held
-                    found.add(f.value * _FACTORS[f.scale][0])
+                # "$1.2 billion" supports 1,200 (millions, as amounts are held),
+                # never a bare 1.2 that "$1.2 million" could then borrow.
+                found.add(f.value * _FACTORS[f.scale][0] if f.scale else f.value)
         elif isinstance(node, dict):
             for k, v in node.items():
+                # A fact's quote was checked against the document; its
+                # paraphrase was not, so only the quote supports a figure.
+                if k == "text" and node.get("quote"):
+                    continue
                 walk(v, k)
         elif isinstance(node, (list, tuple, set)):
             for v in node:
@@ -150,12 +163,14 @@ def _supported(fig: Figure, numbers: set[Decimal], context: str) -> bool:
             if same(v, target):
                 return True
             continue
-        if same(_round(v, decimals), target):
-            return True
         if fig.scale:
+            # Only at its scale: against a value held in millions, or one in
+            # plain units. "$1.2 billion" is not supported by a held 1.2.
             for factor in _FACTORS[fig.scale]:
                 if same(_round(v / factor, decimals), target):
                     return True
+        elif same(_round(v, decimals), target):
+            return True
     return False
 
 
@@ -165,7 +180,10 @@ def unmatched(text: str, dossier) -> list[str]:
     blanked = _blank(text)
     out = []
     for fig in figures(text):
-        context = blanked[max(0, fig.position - _NEAR): fig.position + len(fig.raw) + _NEAR]
+        context = blanked[max(0, fig.position - _NEAR): fig.position]
+        end = fig.position + len(fig.raw)
+        if _DOWN_AFTER.match(blanked, end if blanked[fig.position:end].strip() == fig.raw else end + 1):
+            context += " below"
         if not _supported(fig, numbers, context):
             out.append(fig.raw)
     return out

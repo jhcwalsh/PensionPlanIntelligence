@@ -113,7 +113,7 @@ def totals(rows: list[dict]) -> dict[str, dict]:
     """Count and sum per asset class, so the writer never has to add."""
     out: dict[str, dict] = {}
     for r in rows:
-        t = out.setdefault(r["asset_class"], {"count": 0, "total_millions": 0.0, "unsized": 0})
+        t = out.setdefault(r["asset_class"], {"count": 0, "sized": 0, "total_millions": 0.0, "unsized": 0})
         t["count"] += 1
         if r["amount_millions"] is None:
             t["unsized"] += 1
@@ -121,6 +121,6 @@ def totals(rows: list[dict]) -> dict[str, dict]:
             t["total_millions"] += r["amount_millions"]
     for t in out.values():
         # No sized row means no total, not a total of zero.
-        t["total_millions"] = (round(t["total_millions"], 1)
-                               if t["unsized"] < t["count"] else None)
+        t["sized"] = t["count"] - t["unsized"]
+        t["total_millions"] = round(t["total_millions"], 1) if t["sized"] else None
     return out

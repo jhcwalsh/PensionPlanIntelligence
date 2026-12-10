@@ -40,8 +40,9 @@ def test_dates_years_horizons_and_names_are_not_figures():
 
 
 def test_numbers_inside_dossier_text_are_usable():
-    d = {"other": {"items": [{"text": "The board cut the assumed return to 6.75% from 7%.",
-                              "quote": "contribution of $1.9 billion", "date": "2026-07-29"}]}}
+    d = {"other": {"items": [{"text": "The board cut the assumed return.",
+                              "quote": "reduced to 6.75% from 7%; contribution of $1.9 billion",
+                              "date": "2026-07-29"}]}}
     assert unmatched("It cut the assumed return to 6.75% from 7%, with $1.9 billion "
                      "($1,900 million) paid in.", d) == []
     assert unmatched("on the 29th of the month, 29 funds", d) == ["29"]
@@ -64,3 +65,41 @@ def test_figures_are_read_with_their_scale():
 
 def test_pool_skips_booleans_and_none():
     assert pool({"a": True, "b": None, "c": [1.5, "x"]}) == {__import__("decimal").Decimal("1.5")}
+
+
+# --- final review, 2026-12-10: ways a wrong figure could pass ----------------
+
+def test_digits_in_filenames_and_urls_support_nothing():
+    d = {"sources": [{"filename": "board_2026_06_12_pack.pdf", "date": "2026-06-12",
+                      "url": "https://example.org/doc/84231/item_17.pdf"}]}
+    assert unmatched("There were 12 funds, 17 managers and $84,231 million.", d) == [
+        "12", "17", "$84,231 million"]
+
+
+def test_a_fact_is_supported_by_its_quote_not_by_its_paraphrase():
+    d = {"other": {"items": [{"text": "The rate fell to 9.59% from 12.5%.",
+                              "quote": "the rate decreased to 9.59%"}]}}
+    assert unmatched("The rate is 9.59%, down from 12.5%.", d) == ["12.5%"]
+
+
+def test_a_scaled_figure_must_match_at_its_scale():
+    d = {"investments": {"rows": [{"amount_millions": 1.2}, {"amount_millions": 1210.0}]},
+         "other": {"items": [{"quote": "net position of $171.4 billion and fees of $3 million"}]}}
+    assert unmatched("$1.2 billion and $171.4 billion and $3 million and $1.2 million", d) == []
+    assert unmatched("$2.5 billion", {"x": 2.5}) == ["$2.5 billion"]
+    assert unmatched("$171.4 million and $3 billion", d) == ["$171.4 million", "$3 billion"]
+    assert unmatched("$3.8 billion", {"x": {"quote": "set at $3,775,915,333"}}) == []
+
+
+def test_a_loss_word_after_the_figure_does_not_excuse_its_sign():
+    d = {"r": -3.8, "gap": -1.87}
+    assert unmatched("It gained 3.8%, behind its peers.", d) == ["3.8%"]
+    assert unmatched("With $3.8 billion under management.", d) == ["$3.8 billion"]
+    assert unmatched("It fell 3.8%, trailing its benchmark by 1.87 points.", d) == []
+    assert unmatched("It underperformed by 187 basis points.", d) == []
+
+
+def test_a_month_does_not_hide_the_figure_after_it():
+    assert unmatched("In June 8.1% was lost; in March 1,200 members joined.", {}) == ["8.1%", "1,200"]
+    assert unmatched("It may 25 million reasons.", {}) == ["25 million"]
+    assert unmatched("On June 30, 2026 and March 3 and 29 July.", {}) == []
