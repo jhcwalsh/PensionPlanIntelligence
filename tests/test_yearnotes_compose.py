@@ -144,3 +144,30 @@ def test_save_writes_markdown_and_pdf(tmp_path):
     md, pdf = output.save("nystrs", date(2026, 12, 9), "T", "# T\n\nbody", tmp_path / "out")
     assert md.name == "nystrs_2026-12-09.md" and md.read_text(encoding="utf-8") == "# T\n\nbody"
     assert pdf.name == "nystrs_2026-12-09.pdf" and pdf.read_bytes()[:4] == b"%PDF"
+
+
+# --- found on the first real run, 2026-12-09 ---------------------------------
+
+def test_writer_is_given_a_target_well_under_the_room_left():
+    """Two of four notes came back ~90 words over, twice. Models count words badly,
+    so the target is set at 80% of the room and the hard limit is stated too."""
+    d = dossier()
+    room = 500 - word_count(assemble(d, {}))
+    prompt = compose_mod.build_prompt(d)
+    assert f"Aim for about {int(room * 0.8)} words" in prompt
+    assert f"must not exceed {room} words" in prompt
+    assert "performance" in prompt and '"return_pct": 0.18' in prompt
+
+
+def test_retry_tells_the_writer_how_long_each_section_was(monkeypatch):
+    long_text = " ".join(["word"] * 600)
+    fake, calls = writer(long_text, long_text)
+    monkeypatch.setattr(compose_mod, "write_sections", fake)
+    compose(None, dossier())
+    assert "performance 600 words" in calls[1]
+    assert "- x" in compose_mod.build_prompt(dossier(), feedback="- x")
+
+
+def test_writer_is_told_a_standing_policy_is_not_a_change():
+    assert "None recorded in the documents held." in compose_mod._SYSTEM
+    assert "not a change" in compose_mod._SYSTEM

@@ -111,3 +111,28 @@ def test_total_sorts_first(session):
     report = doc(session, COMP, POLICE_REPORT, doc_type="performance")
     summarise(session, report, [item(1.1, asset_class="Private Equity"), item(0.18)])
     assert [r["asset_class"] for r in rows_for(session, "nycppf")] == ["total", "private_equity"]
+
+
+# --- found on the first real run, 2026-12-09 ---------------------------------
+
+def test_a_pack_figure_is_dated_by_its_label_not_the_meeting(session):
+    """A 23 September meeting pack reports the quarter to 30 June. Dated by the
+    meeting, it outranked the July monthly report and put the wrong date on the section."""
+    from tests.yearnotes_helpers import FIRE_PACK
+    pack = doc(session, COMP, FIRE_PACK, doc_type="agenda", meeting=date(2026, 9, 23))
+    summarise(session, pack, [
+        item(7.4, 7.4, period="Q2 2026 (3 months ended 6/30/26)"),
+        item(11.35, 13.42, period="Trailing 3 Years ended 6/30/2026"),
+        item(5.0, period="5 Year"),
+    ])
+    rows = {r["horizon"]: r["as_of"] for r in rows_for(session, "fdny_pension")}
+    assert rows["quarter"] == date(2026, 6, 30) and rows["3y"] == date(2026, 6, 30)
+    assert rows["5y"] == date(2026, 9, 23)          # no date in the label: the meeting date
+
+
+def test_label_dates():
+    from yearnotes.performance import label_date
+    assert label_date("10 Year (as of 7/31/26)") == date(2026, 7, 31)
+    assert label_date("FYE 6/30/2026") == date(2026, 6, 30)
+    assert label_date("1 Year") is None and label_date(None) is None
+    assert label_date("ended 13/45/26") is None

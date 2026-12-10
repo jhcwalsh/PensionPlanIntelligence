@@ -122,3 +122,48 @@ def test_estimate_scales_with_pages(session):
     small, big = minutes(session, "s.pdf", pages=10), minutes(session, "b.pdf", pages=400)
     assert facts.estimate([big]) > facts.estimate([small]) > 0
     assert facts.estimate([]) == 0
+
+
+# --- found on the first real run, 2026-12-09 ---------------------------------
+
+class _Msg:
+    stop_reason = "end_turn"
+
+    def __init__(self, text):
+        self.content = [type("B", (), {"type": "text", "text": text})()]
+        self.usage = type("U", (), {"input_tokens": 10, "output_tokens": 10,
+                                    "cache_creation_input_tokens": 0,
+                                    "cache_read_input_tokens": 0})()
+
+
+def _client(*answers):
+    calls = []
+
+    class C:
+        class messages:
+            @staticmethod
+            def create(**kw):
+                calls.append(kw)
+                return _Msg(answers[len(calls) - 1])
+    return C, calls
+
+
+GOOD = '[{"category": "staffing", "text": "Jane Doe was hired.", "quote": "hiring of Jane Doe"}]'
+
+
+def test_a_garbled_answer_is_asked_for_once_more(monkeypatch):
+    """One malformed answer out of 107 calls held back a whole plan's note."""
+    monkeypatch.setenv("LLM_MODE", "live")
+    client, calls = _client('[{"category": "staffing", "text": "x" "quote"', GOOD)
+    items, cost = facts.read_text(client, LONG)
+    assert [i["text"] for i in items] == ["Jane Doe was hired."] and len(calls) == 2
+    assert cost > 0
+
+
+def test_two_garbled_answers_is_still_an_error(monkeypatch):
+    import pytest
+    monkeypatch.setenv("LLM_MODE", "live")
+    client, calls = _client("nonsense", "more nonsense")
+    with pytest.raises(ValueError):
+        facts.read_text(client, LONG)
+    assert len(calls) == 2

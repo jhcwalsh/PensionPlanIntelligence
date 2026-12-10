@@ -53,8 +53,18 @@ Rules:
 - New investments: name the managers and funds with their amounts, grouped by
   asset class, largest first. Use the totals given. If there are too many to
   name, name the largest and say how many there were using the count given.
-- IPS changes, Staffing changes, Other key developments: state what happened
-  and when. Prefer the most consequential items; leave out the routine.
+- IPS changes: report only an actual change to the investment policy, the
+  target allocation, a policy range or a benchmark, adopted or formally
+  proposed in the period. A statement of an existing limit, target or
+  guideline is not a change. If the items given hold no change, write exactly:
+  None recorded in the documents held.
+- Staffing changes: hires, departures, promotions and board changes, with
+  names, roles and dates. If the items hold none, write exactly:
+  None recorded in the documents held.
+- Other key developments: events and decisions of the period, the most
+  consequential first. Leave out the routine and leave out standing
+  descriptions of a programme. If nothing qualifies, write exactly:
+  None recorded in the documents held.
 - Be specific and economical. Every sentence should carry a fact.
 
 Answer with a JSON object and nothing else, mapping each section you are
@@ -133,20 +143,33 @@ def _wanted(dossier: dict) -> list[str]:
     return [s for s in SECTIONS if empty_line(s, dossier) is None]
 
 
+# Models count words badly: on the first real run two notes of four came
+# back about 90 words over, twice. So the writer is aimed well under the room.
+_TARGET_SHARE = 0.8
+
+
+def build_prompt(dossier: dict, feedback: str | None = None) -> str:
+    wanted = _wanted(dossier)
+    room = checks.WORD_LIMIT - checks.word_count(assemble(dossier, {}))
+    prompt = (
+        f"Write these sections: {', '.join(wanted)}.\n"
+        f"Aim for about {int(room * _TARGET_SHARE)} words across all of them together. "
+        f"The total must not exceed {room} words, and a note over that is thrown away, "
+        f"so when in doubt cut. Give more of the space to the sections with more to say; "
+        f"a section with little to report should be one or two sentences.\n\n"
+        f"DOSSIER:\n{json.dumps(dossier, indent=1)}")
+    if feedback:
+        prompt += f"\n\nYour previous attempt was rejected. Fix this and answer again:\n{feedback}"
+    return prompt
+
+
 def write_sections(client, dossier: dict, feedback: str | None = None) -> tuple[dict[str, str], Decimal]:
     """Prose for each section that has something to say, and what it cost."""
     wanted = _wanted(dossier)
     if os.environ.get("LLM_MODE") == "mock":
         return {s: f"Mock text for {HEADINGS[s]}." for s in wanted}, Decimal(0)
 
-    budget = checks.WORD_LIMIT - checks.word_count(assemble(dossier, {}))
-    prompt = (
-        f"Write these sections: {', '.join(wanted)}.\n"
-        f"Together they must come to no more than {budget} words; aim a little under. "
-        f"Give more of the space to the sections with more to say.\n\n"
-        f"DOSSIER:\n{json.dumps(dossier, indent=1)}")
-    if feedback:
-        prompt += f"\n\nYour previous attempt was rejected. Fix this and answer again:\n{feedback}"
+    prompt = build_prompt(dossier, feedback)
     with costs.track(OPERATION):
         message = client.messages.create(
             model=MODEL, max_tokens=8192,
@@ -174,8 +197,10 @@ def _failures(dossier: dict, texts: dict[str, str]) -> list[str]:
                    f"dossier's own figures: {', '.join(bad)}")
     words = checks.word_count(assemble(dossier, texts))
     if words > checks.WORD_LIMIT:
+        lengths = ", ".join(f"{s} {checks.word_count(t)} words" for s, t in texts.items())
         out.append(f"the note is {words} words and the limit is {checks.WORD_LIMIT}; "
-                   f"cut {words - checks.WORD_LIMIT} words or more")
+                   f"cut {words - checks.WORD_LIMIT} words or more "
+                   f"(your sections ran: {lengths})")
     return out
 
 

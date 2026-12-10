@@ -14,6 +14,7 @@ the Comptroller reports whose filename names it.
 from __future__ import annotations
 
 import json
+import re
 from datetime import date
 
 from database import DocumentSectionRead, PlanAssetClassHorizon, Summary
@@ -26,6 +27,21 @@ from . import city_funds, sources
 # A section read is a targeted read of the passage holding the table; the
 # summary saw only the front of the document.
 _RANK = {"section_read": 1, "summary": 0}
+
+
+_LABEL_DATE = re.compile(r"(?<!\d)(\d{1,2})/(\d{1,2})/(\d{4}|\d{2})(?!\d)")
+
+
+def label_date(period: str | None) -> date | None:
+    """The date a period label says its figure runs to ("ended 6/30/26"), if any."""
+    m = _LABEL_DATE.search(period or "")
+    if not m:
+        return None
+    month, day, year = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    try:
+        return date(year + 2000 if year < 100 else year, month, day)
+    except ValueError:
+        return None
 
 
 def _rows_from_payload(payload, class_map, as_of: date, doc_id: int, kind: str) -> list[dict]:
@@ -55,7 +71,9 @@ def _rows_from_payload(payload, class_map, as_of: date, doc_id: int, kind: str) 
             "benchmark_pct": bench,
             "gap_pct": None if bench is None else round(ret - bench, 2),
             "period_label": period[:64] or None,
-            "as_of": as_of,
+            # A meeting pack reports a quarter that ended months before the
+            # meeting; where the label says when, believe the label.
+            "as_of": label_date(period) or as_of,
             "document_id": doc_id,
             "_kind": kind,
         })

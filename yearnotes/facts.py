@@ -133,11 +133,19 @@ def read_text(client, text: str) -> tuple[list[dict], Decimal]:
     cost = Decimal(0)
     with costs.track(OPERATION):
         for chunk in chunks(text):
-            message = client.messages.create(
-                model=MODEL, max_tokens=4096, system=_SYSTEM,
-                messages=[{"role": "user", "content": chunk}])
-            cost += costs.cost_usd(MODEL, message.usage)
-            items += parse_items(message_text(message))
+            # One garbled answer in 107 calls held back a whole plan's note on
+            # the first real run, so each chunk gets a second try.
+            for attempt in (1, 2):
+                message = client.messages.create(
+                    model=MODEL, max_tokens=4096, system=_SYSTEM,
+                    messages=[{"role": "user", "content": chunk}])
+                cost += costs.cost_usd(MODEL, message.usage)
+                try:
+                    items += parse_items(message_text(message))
+                    break
+                except ValueError:
+                    if attempt == 2:
+                        raise
     return items, cost
 
 
