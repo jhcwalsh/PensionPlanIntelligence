@@ -132,3 +132,12 @@ def test_annual_report_carries_the_latest_years_returns(session):
         "fiscal_year": 2026,
         "returns": [{"scope": "total_fund", "period": "fy", "return_pct": 9.7,
                      "benchmark_pct": 9.0}]}
+
+
+def test_performance_as_of_ignores_figures_whose_date_is_only_a_meeting_date():
+    from yearnotes.dossier import performance_as_of
+    rows = [{"as_of": date(2026, 7, 31), "date_known": True},
+            {"as_of": date(2026, 9, 23), "date_known": False}]
+    assert performance_as_of(rows) == "2026-07-31"
+    assert performance_as_of(rows[1:]) == "2026-09-23"
+    assert performance_as_of([]) is None

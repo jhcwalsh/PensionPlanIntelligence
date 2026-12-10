@@ -220,3 +220,7 @@ def test_prompt_gives_each_section_a_cap():
 
 def test_writer_is_told_how_to_treat_a_commitment_with_no_amount():
     assert "no amount" in compose_mod._SYSTEM and "sized commitments only" in compose_mod._SYSTEM
+
+
+def test_writer_is_told_not_to_date_a_figure_whose_date_is_unknown():
+    assert '"date_known" is false' in compose_mod._SYSTEM

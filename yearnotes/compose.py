@@ -50,7 +50,9 @@ Rules:
   headings, no bold, no document ids.
 - Performance: lead with the total fund, then the asset classes that matter
   most. Give the period each figure covers. Where a figure's date differs
-  from the section's "as_of", say what date it runs to.
+  from the section's "as_of", say what date it runs to. Where a row's
+  "date_known" is false its "as_of" is only a meeting date: prefer rows
+  whose date is known, and if you use one give no end date for it.
 - New investments: name the managers and funds with their amounts, grouped by
   asset class, largest first. Use the totals given. If there are too many to
   name, name the largest and say how many there were using the count given.

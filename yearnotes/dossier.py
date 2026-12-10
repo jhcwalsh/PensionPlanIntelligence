@@ -19,6 +19,12 @@ def _iso(d) -> str | None:
     return d.isoformat() if d else None
 
 
+def performance_as_of(rows) -> str | None:
+    """The newest date a performance figure is known to run to."""
+    known = [r["as_of"] for r in rows if r.get("date_known")]
+    return _newest(known or [r["as_of"] for r in rows])
+
+
 def _newest(dates) -> str | None:
     dates = [d for d in dates if d]
     return _iso(max(dates)) if dates else None
@@ -88,7 +94,7 @@ def build_dossier(session, plan_id: str, run_date: date) -> dict:
         "window": {"start": _iso(start), "end": _iso(end),
                    "earliest_source": _iso(min(doc_dates)) if doc_dates else None},
         "performance": {
-            "as_of": _newest(r["as_of"] for r in perf),
+            "as_of": performance_as_of(perf),
             "rows": [{**r, "as_of": _iso(r["as_of"])} for r in perf]},
         "investments": {
             "as_of": _newest(r["date"] for r in invest),

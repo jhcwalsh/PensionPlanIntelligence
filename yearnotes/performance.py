@@ -32,19 +32,37 @@ _RANK = {"section_read": 1, "summary": 0}
 _LABEL_DATE = re.compile(r"(?<!\d)(\d{1,2})/(\d{1,2})/(\d{4}|\d{2})(?!\d)")
 
 
+_MONTHS = {m: i for i, m in enumerate(
+    "jan feb mar apr may jun jul aug sep oct nov dec".split(), 1)}
+_LABEL_WORDS = re.compile(
+    r"\b(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|"
+    r"Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?"
+    r"(?:\s+(\d{1,2}),)?\s+(20\d{2})\b")
+
+
 def label_date(period: str | None) -> date | None:
     """The date a period label says its figure runs to ("ended 6/30/26"), if any."""
-    m = _LABEL_DATE.search(period or "")
+    period = period or ""
+    m = _LABEL_DATE.search(period)
+    if m:
+        month, day, year = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        try:
+            return date(year + 2000 if year < 100 else year, month, day)
+        except ValueError:
+            return None
+    m = _LABEL_WORDS.search(period)
     if not m:
         return None
-    month, day, year = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    month, year = _MONTHS[m.group(1)[:3].lower()], int(m.group(3))
     try:
-        return date(year + 2000 if year < 100 else year, month, day)
+        # "March 2026" with no day means the end of that month.
+        return date(year, month, int(m.group(2))) if m.group(2) else city_funds.month_end(year, month)
     except ValueError:
         return None
 
 
-def _rows_from_payload(payload, class_map, as_of: date, doc_id: int, kind: str) -> list[dict]:
+def _rows_from_payload(payload, class_map, as_of: date, doc_id: int, kind: str,
+                       dated_doc: bool = True) -> list[dict]:
     try:
         items = json.loads(payload)
     except (TypeError, ValueError):
@@ -74,6 +92,10 @@ def _rows_from_payload(payload, class_map, as_of: date, doc_id: int, kind: str) 
             # A meeting pack reports a quarter that ended months before the
             # meeting; where the label says when, believe the label.
             "as_of": label_date(period) or as_of,
+            # False when all we have is a meeting date: the figure is older
+            # than that by an unknown amount, so it never displaces a figure
+            # whose date is known (and is the likelier place for a mislabel).
+            "date_known": dated_doc or label_date(period) is not None,
             "document_id": doc_id,
             "_kind": kind,
         })
@@ -85,14 +107,17 @@ def _city_rows(session, source_set, class_map) -> list[dict]:
     ids = [i for i, when in as_of.items() if when is not None]
     if not ids:
         return []
+    monthly = {d.id: sources.is_monthly_report(d) for d in source_set.docs}
     rows = []
     for doc_id, payload in (session.query(Summary.document_id, Summary.performance_data)
                             .filter(Summary.document_id.in_(ids))):
-        rows += _rows_from_payload(payload, class_map, as_of[doc_id], doc_id, "summary")
+        rows += _rows_from_payload(payload, class_map, as_of[doc_id], doc_id, "summary",
+                                   monthly[doc_id])
     for doc_id, payload in (session.query(DocumentSectionRead.document_id,
                                           DocumentSectionRead.returns_json)
                             .filter(DocumentSectionRead.document_id.in_(ids))):
-        rows += _rows_from_payload(payload, class_map, as_of[doc_id], doc_id, "section_read")
+        rows += _rows_from_payload(payload, class_map, as_of[doc_id], doc_id, "section_read",
+                                   monthly[doc_id])
     return rows
 
 
@@ -109,9 +134,14 @@ def _table_rows(session, plan_id: str, start: date) -> list[dict]:
         "gap_pct": None,
         "period_label": r.period_label,
         "as_of": r.as_of_date,
+        "date_known": True,
         "document_id": r.document_id,
         "_kind": "summary",
     } for r in q]
+
+
+def _rank(r: dict) -> tuple:
+    return (r["date_known"], r["as_of"], _RANK[r["_kind"]])
 
 
 def performance_rows(session, plan_id: str, source_set, start: date,
@@ -119,14 +149,17 @@ def performance_rows(session, plan_id: str, source_set, start: date,
     """One row per (asset class, horizon): the latest reading. Total first."""
     if city_funds.is_city_fund(plan_id):
         rows = _city_rows(session, source_set, class_map or load_class_map())
+        # A pack's summary sometimes files a composite or a programme IRR as
+        # the total fund (10.66% and 11.1% on the first real run). A total
+        # figure counts only when its date is known.
+        rows = [r for r in rows if r["asset_class"] != "total" or r["date_known"]]
     else:
         rows = _table_rows(session, plan_id, start)
 
     best: dict[tuple, dict] = {}
     for r in rows:
         key = (r["asset_class"], r["horizon"])
-        rank = (r["as_of"], _RANK[r["_kind"]])
-        if key not in best or rank > (best[key]["as_of"], _RANK[best[key]["_kind"]]):
+        if key not in best or _rank(r) > _rank(best[key]):
             best[key] = r
     out = sorted(best.values(),
                  key=lambda r: (r["asset_class"] != "total", r["asset_class"], r["horizon"]))

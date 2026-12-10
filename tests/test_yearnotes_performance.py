@@ -123,7 +123,7 @@ def test_a_pack_figure_is_dated_by_its_label_not_the_meeting(session):
     summarise(session, pack, [
         item(7.4, 7.4, period="Q2 2026 (3 months ended 6/30/26)"),
         item(11.35, 13.42, period="Trailing 3 Years ended 6/30/2026"),
-        item(5.0, period="5 Year"),
+        item(5.0, asset_class="Private Equity", period="5 Year"),
     ])
     rows = {r["horizon"]: r["as_of"] for r in rows_for(session, "fdny_pension")}
     assert rows["quarter"] == date(2026, 6, 30) and rows["3y"] == date(2026, 6, 30)
@@ -136,3 +136,51 @@ def test_label_dates():
     assert label_date("FYE 6/30/2026") == date(2026, 6, 30)
     assert label_date("1 Year") is None and label_date(None) is None
     assert label_date("ended 13/45/26") is None
+
+
+def test_an_undated_pack_figure_never_displaces_the_monthly_report(session):
+    """The Fire pack's summary filed the equity composite's 10.66% as the total
+    fund's quarter. Dated by its September meeting, it beat the July report's 2.77%."""
+    from tests.yearnotes_helpers import FIRE_PACK
+    report = doc(session, COMP, FIRE_REPORT, doc_type="performance")
+    pack = doc(session, COMP, FIRE_PACK, doc_type="agenda", meeting=date(2026, 9, 23))
+    summarise(session, report, [item(2.77, 2.5, period="3 Month"),
+                                item(1.0, asset_class="Private Equity", period="3 Month")])
+    summarise(session, pack, [item(10.66, period="Q2 2026"),
+                              item(9.0, asset_class="Private Equity", period="Q2 2026"),
+                              item(4.0, asset_class="Private Equity", period="5 Year")])
+    rows = {r["horizon"]: r for r in rows_for(session, "fdny_pension") if r["asset_class"] == "total"}
+    assert rows["quarter"]["return_pct"] == 2.77
+    rows = {r["horizon"]: r for r in rows_for(session, "fdny_pension") if r["asset_class"] != "total"}
+    assert rows["quarter"]["return_pct"] == 1.0
+    assert rows["quarter"]["date_known"] is True
+    assert rows["5y"]["return_pct"] == 4.0 and rows["5y"]["date_known"] is False
+
+
+def test_a_dated_pack_figure_newer_than_the_report_still_wins(session):
+    from tests.yearnotes_helpers import FIRE_PACK
+    report = doc(session, COMP, FIRE_REPORT, doc_type="performance")
+    pack = doc(session, COMP, FIRE_PACK, doc_type="agenda", meeting=date(2026, 12, 1))
+    summarise(session, report, [item(2.77, period="3 Month")])
+    summarise(session, pack, [item(3.1, period="Quarter ended 9/30/26")])
+    assert {r["horizon"]: r["return_pct"] for r in rows_for(session, "fdny_pension")}["quarter"] == 3.1
+
+
+def test_label_dates_written_in_words():
+    from yearnotes.performance import label_date
+    assert label_date("10-Year ending March 31, 2026") == date(2026, 3, 31)
+    assert label_date("3 Year ending March 2026") == date(2026, 3, 31)
+    assert label_date("1 Month (July 2026)") == date(2026, 7, 31)
+    assert label_date("Through Sep 2025 (3-Year)") == date(2025, 9, 30)
+    assert label_date("Q2 2026") is None and label_date("Maybe 2026") is None
+
+
+def test_a_total_fund_figure_of_unknown_date_is_not_used(session):
+    """A pack filed private equity's 11.1% since-inception IRR as the Police fund's
+    total. Total-fund figures come from a dated source or not at all."""
+    from tests.yearnotes_helpers import POLICE_PACK
+    pack = doc(session, COMP, POLICE_PACK, doc_type="agenda", meeting=date(2026, 6, 1))
+    summarise(session, pack, [item(11.1, period="ITD IRR%"),
+                              item(6.0, asset_class="Private Equity", period="ITD IRR%")])
+    rows = rows_for(session, "nycppf")
+    assert [(r["asset_class"], r["return_pct"]) for r in rows] == [("private_equity", 6.0)]

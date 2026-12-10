@@ -23,6 +23,7 @@
 - Second run: NYSTRS and FDNY written; NYCERS and NYCPPF still over (511, 541 words). Added a word cap per section in the prompt and, after the retry, code cuts closing sentences (longest section first) until the note fits; the run reports each cut. Spec updated.
 - Reading the notes: NYCERS and Fire both showed the same $256.5m to one KKR fund. A shared Comptroller commitment now gives its amount only to a fund whose own document states it, and is dated by that fund's own documents; a class with no sized rows has no total.
 - Fixed a test left red by the previous commit (the instruction wrapped mid-phrase) and told the writer never to add figures up itself, after the NYCPPF note was refused for a $290 million sum of its own.
+- Checking figures against source: the Fire pack's summary had filed the equity composite's 10.66% as the total fund's quarter, and a Police pack a PE IRR as the total. An undated pack figure now ranks below a dated one, undated total-fund figures are dropped, label dates in words are parsed, and the section is dated by known dates only.
 
 **Why**
 - James chose the mix: performance and commitments from data already extracted; a cached Haiku re-read of
