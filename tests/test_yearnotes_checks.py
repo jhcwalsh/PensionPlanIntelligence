@@ -120,3 +120,10 @@ def test_a_gap_is_signless_however_it_is_phrased():
               "17.3 points short of its benchmark", "a deficit of 17.3 points"):
         assert unmatched(s, d) == [], s
     assert unmatched("a gain of 17.3 points", d) == ["17.3"]
+
+
+def test_an_index_name_is_not_a_figure():
+    for s in ("the Russell 3000", "Russell 3000 +300 bps benchmark", "S&P 500", "the MSCI ACWI",
+              "Russell 1000 Growth", "Wilshire 5000", "the Bloomberg U.S. Aggregate"):
+        assert unmatched(f"It lagged {s} over the period.", {}) == [], s
+    assert unmatched("It lagged the Russell 3000 by 300 bps.", {}) == ["300 bps"]

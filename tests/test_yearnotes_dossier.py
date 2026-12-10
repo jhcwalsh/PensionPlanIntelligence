@@ -185,3 +185,26 @@ def test_a_fact_whose_paraphrase_has_a_figure_its_quote_lacks_is_given_as_the_qu
         == "The rate fell to 9.59%."
     assert shown_text({"text": "Jane Doe was hired on 3 March 2026.", "quote": "hiring of Jane Doe"}) \
         == "Jane Doe was hired on 3 March 2026."
+
+
+def test_commentary_that_cannot_be_trusted_is_dropped(session):
+    """The Fire note said the fund "outperformed its benchmark fiscal year-to-date" on the
+    strength of a summary that had swapped return and benchmark. The total fund's view is
+    left to the checked rows, and a view its own figures contradict is dropped."""
+    import json
+    from database import Summary
+    plans(session, "nystrs")
+    d1 = doc(session, "nystrs", "oct.pdf", doc_type="minutes", meeting=date(2026, 10, 28))
+    session.add(Summary(document_id=d1.id, performance_data=json.dumps([
+        {"asset_class": "Total Fund", "period": "FYTD", "return_pct": 15.74, "benchmark_pct": 13.98,
+         "note": "Outperformed benchmark"},
+        {"asset_class": "Total Fund (Police)", "period": "FY", "return_pct": 12.7, "note": "underperformed benchmark"},
+        {"asset_class": "Real Estate", "period": "1 Year", "return_pct": 0.3, "benchmark_pct": 4.1,
+         "note": "Outperformed the benchmark"},
+        {"asset_class": "Hedge Funds", "period": "1 Year", "return_pct": 9.0, "benchmark_pct": 4.0,
+         "note": "Underperformed peers; lagged the index"},
+        {"asset_class": "Private Equity", "period": "1 Year", "return_pct": 9.0, "benchmark_pct": 4.0,
+         "note": "Outperformed, driven by buyouts"}])))
+    session.commit()
+    c = build_dossier(session, "nystrs", RUN)["performance"]["commentary"]
+    assert [(x["asset_class"], x["note"]) for x in c] == [("Private Equity", "Outperformed, driven by buyouts")]

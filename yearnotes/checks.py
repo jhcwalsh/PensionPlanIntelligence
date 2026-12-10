@@ -30,6 +30,9 @@ _UNIT_WORDS = r"billion|bn|million|mn|thousand|bps|bp|basis\s+points?|percent"
 # Spans that hold digits but make no numeric claim. Blanked before figures
 # are read. Order matters: whole dates go before the bare-month forms.
 _NOT_FIGURES = [re.compile(p, re.I) for p in (
+    # Index names, and the spread written into a benchmark's name.
+    r"\b(?:Russell|S&P|MSCI|Wilshire|Nasdaq|NASDAQ|FTSE|Dow\s+Jones|CRSP|HFRI|Stoxx|STOXX|Nikkei)"
+    r"(?:\s+[A-Za-z]+){0,2}\s+\d{2,5}\b(?:\s?\+\s?\d+\s?(?:bps?|basis\s+points?))?",
     r"\b\d{4}-\d{2}-\d{2}\b",                                        # 2026-07-29
     rf"\b\d{{1,2}}{_ORD}?\s+{_MONTHS}\b\.?(?:,?\s+\d{{4}})?",          # 29 July 2026
     # July 29, 2026 -- but not "June 8.1%", "March 1,200" or "may 25 million",

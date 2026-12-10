@@ -55,6 +55,22 @@ def view_only(note: str) -> str | None:
     return "; ".join(kept) or None
 
 
+_TOTAL_FUND = re.compile(r"\btotal\s+(?:fund|plan|portfolio|system)\b|^\s*(?:total|composite)\s*$", re.I)
+_SAYS_UP = re.compile(r"\b(?:outperform\w*|out-perform\w*|exceed\w*|beat|ahead of)\b", re.I)
+_SAYS_DOWN = re.compile(r"\b(?:underperform\w*|under-perform\w*|lagg\w*|trail\w*|behind|missed)\b", re.I)
+
+
+def _contradicted(view: str, item: dict) -> bool:
+    """Whether the item's own return and benchmark say the opposite of its view."""
+    ret, bench = item.get("return_pct"), item.get("benchmark_pct")
+    if not isinstance(ret, (int, float)) or not isinstance(bench, (int, float)):
+        return False
+    up, down = bool(_SAYS_UP.search(view)), bool(_SAYS_DOWN.search(view))
+    if up == down:                      # says neither, or both over different periods
+        return False
+    return (up and ret < bench) or (down and ret > bench)
+
+
 def _commentary(session, docs) -> list[dict]:
     """What the documents say about performance, newest first."""
     when = {d.id: sources.doc_date(d) for d in docs}
@@ -72,7 +88,10 @@ def _commentary(session, docs) -> list[dict]:
             if not isinstance(note, str) or _NOT_A_VIEW.search(note):
                 continue
             view = view_only(note)
-            if view is None:
+            # The total fund's standing is read off the checked rows, not a
+            # summary's gloss: one had swapped return and benchmark.
+            if (view is None or _TOTAL_FUND.search(str(it.get("asset_class") or ""))
+                    or _contradicted(view, it)):
                 continue
             out.append({"asset_class": it.get("asset_class"), "period": it.get("period"),
                         "date": _iso(when[doc_id]), "document_id": doc_id, "note": view})
