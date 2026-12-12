@@ -23,6 +23,7 @@
 - The year-note PDF's author field said the old product name; now PensionGraph, PDFs re-rendered. Full suite: 1394 passed, 30 skipped.
 - Fire note rewritten on the benchmark-checked data (plan_notes/fdny_pension_2026-12-10, replacing the 12-09 files): the three wrong benchmarks are gone. A benchmark's spread ('Index +1%') is now stripped from commentary so it cannot be read as a margin.
 - Fire note rewritten a second time: the misread 'Index +1%' sentence is gone; all figures pass the check and the trace.
+- The four notes joined into one 8-page PDF for sharing: plan_notes/new_york_plans_year_in_review_2026-12-10.pdf (same pages, no rewriting, no spend). Three commitment amounts are still unconfirmed against a document: Aermont $216m, BPEA $61.6m, Warburg $51.25m.
 
 **Why**
 - James chose: performance and commitments from data already extracted, one cached Haiku read per
