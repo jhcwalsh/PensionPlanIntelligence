@@ -474,6 +474,42 @@ python -m scripts.build_plan_notes nystrs --render --date 2026-12-09   # rebuild
   source label names another class (`performance.names_another_class`); the
   mapping itself is unfixed and still feeds the Performance tab.
 
+### Year review (`yearreview/`) and cheaper fact reads, added 2026-12-12
+
+A corpus-wide review of the 12 months to the run date: total-fund and
+asset-class returns, private-market commitments, and the year's policy,
+people and governance items. It sits beside the January annual briefing, which
+is prose from the monthlies. Spec:
+`docs/superpowers/specs/2026-12-12-year-review-design.md`.
+
+```bash
+python -m scripts.build_year_review                          # price it, spend nothing
+python -m scripts.build_year_review --approve --budget 45
+python -m scripts.build_year_review --approve --skip-reads   # rewrite from what is already read (~$3)
+```
+
+- **The fact reads changed for the plan notes too** (`facts.reading_list`). A
+  byte-identical copy is read once. A plan with minutes in three or more
+  months is read from its minutes alone; a plan without is read in full. And
+  the reads go as Message Batches at half price (`--sync` on
+  `build_plan_notes` restores one call at a time). All plans priced at $33 on
+  2026-12-12, against about $190 before. None of this touches the prompt, so
+  no cached read was invalidated.
+- Submitted batch ids are written to `tmp/*_fact_batches.json` before the wait.
+  A run that dies while waiting collects those batches on the next run instead
+  of paying again.
+- **Tables are code, prose is Opus, and each section's prose passes the number
+  check.** A section that fails twice is left out and the run exits 1.
+- Year-ends are never pooled, a statistic needs 10 plans, and there are medians
+  and quartiles but **no best or worst plan**: the ends of each list are where
+  the mislabels are (DPFP private equity at 73%).
+- A commitment counts only when a fund is named. "CalPERS Staff", $12.9bn of
+  private credit, is a programme total.
+- Never run it with `LLM_MODE=mock --approve` against Neon: the mock read
+  stores a "Mock fact" row for every pending document.
+- `scripts/run_year_review.bat` is the one-off Task Scheduler job
+  (`PensionPipeline-YearReview`, 2026-12-14 12:00 local).
+
 ## Conventions worth knowing
 
 - **Don't run `git add .`** — dozens of untracked scratch files at the repo root (`_cafr_*.json`, `*.log`, `data/known_plans.json.bak*`, screenshots, an empty stray `pension.db` at the repo root) are intentionally left out. Stage by name or path.

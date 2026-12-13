@@ -1,5 +1,39 @@
 # Session notes
 
+## 2026-12-12 — Cheaper fact reads, a corpus year review, and a run booked for 14 December
+
+**Done**
+- Surveyed all plans for year notes (free): 53 have returns, commitments and 6+ board documents;
+  60 are partial; 28 thin; 9 have nothing.
+- Fact reads (`yearnotes/facts.py`): `reading_list` skips byte-identical copies and reads only
+  minutes where a plan has them in 3+ months; `read_pending_batch` sends the reads as Message
+  Batches at half price and can resume a batch a dead run left. All plans now price at $32.81
+  (3,220 documents) against about $190. `build_plan_notes` uses the batch path (`--sync` opts out).
+- New `yearreview/` (data, compose) and `scripts/build_year_review.py`: a corpus review of the 12
+  months to the run date. Tables by code, prose by Opus, every section number-checked.
+- `scripts/run_year_review.bat` and a one-off Task Scheduler job, `PensionPipeline-YearReview`,
+  2026-12-14 12:00 local, budget $45. Nothing has been spent yet.
+- Tests: `tests/test_yearnotes_batch.py`, `tests/test_year_review.py`. Full suite: 1411 passed, 30 skipped. Spec in `docs/superpowers/specs/`.
+
+**Why**
+- James chose minutes-first batched reads, and the review beside the January annual briefing.
+- Medians and quartiles only, no best or worst plan: the extremes in the horizon table are
+  mislabels (DPFP private equity 73%, quarters filed as years).
+- Commitments need a named fund: "CalPERS Staff" $12.9bn private credit is a programme total.
+
+**Broken / unsure**
+- The batch path has only been run against a fake client. The first real batch is the 14 Dec job.
+- The Opus write and Sonnet shortlist have never run live; a section that fails the number check
+  twice is dropped and the job exits 1 (and emails).
+- I read "annual too" as "build the annual review in the same run". No plan notes are composed by the job.
+- TMRS's $3.0bn "commitment" is a ceiling on a co-investment partnership, and tops the largest table.
+- The job needs this PC on and James logged in on the 14th.
+
+**Next**
+- Read the review against the tables and a sample of minutes before sharing it.
+- Pick the next batch of plan notes; the reads will already be paid for (~$0.05-0.15 a note).
+- Fix the asset-class mapping gap (UC has 41 summaries with performance and no total-fund row).
+
 ## 2026-12-09 — Plan year notes built; first four notes written
 
 **Done**
@@ -317,35 +351,9 @@
 **Next**
 1. Add ipopif_il's FY2026 link to `cafr_url_by_year` when the report appears (with the other curated plans).
 
-## 2026-10-14 — ct_trs's "FY2026 CAFR" was its actuarial valuation
-
-**Done**
-- Neon document 3128 (`sr_actval25.pdf`) retagged from `cafr` FY2026 to `actuarial_valuation`, fiscal year
-  cleared. Its summary and section read are kept. ct_trs now shows "Missing CAFR" on the coverage page.
-- `data/known_plans.json`: dropped ct_trs's `cafr_url` (it pointed at the valuation) and noted why.
-- `database.NON_MEETING_DOC_TYPES` replaces three copies of `["cafr", "performance"]` (meeting feed,
-  Activity tab, notes count) and includes the new type; `queries.BOARD_MATERIAL_EXCLUDED_TYPES` too.
-  New test in `tests/test_queries.py`. Performance view rebuilt.
-
-**Why**
-- CT TRB publishes no standalone annual report; TRS sits in the State of Connecticut ACFR. The static
-  `cafr_url` re-claimed the valuation each month as "already have FY2026", so the gap was invisible.
-
-**Broken / unsure**
-- The valuation's FY2024 total return (11.49%) still feeds the performance view; it is a real figure.
-
-**Next**
-1. Tighten the lacers and pers_phoenix Investment Section ranges.
-
-**Later the same day: registry edits now reach the database.** `database.upsert_plan` updated nothing on an
-existing row, so Neon had drifted: 53 materials URLs, 12 websites and SamCERA's abbreviation were stale. It
-now writes every registry key present in the entry (absent keys left alone); new `tests/test_upsert_plan.py`.
-Neon synced once by hand (0 fields differ) and 13 twins rewritten. The daily pipeline keeps cloud plans in
-step from now on; WAF-blocked plans only sync when the Mac mini job runs, which is still not loaded.
-
-
 ## History
 
+- 2026-10-14 — ct_trs's "FY2026 CAFR" was its actuarial valuation; fixed.
 - 2026-10-12 — Catch-up after the month-long cron outage: 76 FY2025 CAFRs, Q3 quarterly published;
   September monthly skipped by choice. Open: `upsert_plan` only inserts, so registry fixes miss the DB.
 - 2026-10-11 — Every cron but weekly-watch had stopped since 13 Sep (preflight ran before the API key was

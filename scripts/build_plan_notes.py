@@ -25,6 +25,10 @@ Fetching and text extraction are free and always run; summarising and the
 other paid steps run only with ``--approve``, and count against the same
 budget by their estimate.
 
+Documents are read as one Message Batch at half price (``--sync`` reads them
+one call at a time instead), and only a plan's minutes are read where it has
+minutes for three months or more (``facts.reading_list``).
+
 Notes go to ``plan_notes/``, which the app does not serve.
 """
 from __future__ import annotations
@@ -41,6 +45,7 @@ from database import Plan
 from yearnotes import compose, dossier, facts, output, refresh, sources
 
 COMPOSE_ESTIMATE = Decimal("0.15")      # one Sonnet note, with room for a retry
+BATCH_STATE = Path("tmp") / "plan_note_fact_batches.json"
 
 
 def _date(value: str) -> date:
@@ -64,6 +69,9 @@ def _parser() -> argparse.ArgumentParser:
                     help="folder for the notes (default plan_notes)")
     ap.add_argument("--render", action="store_true",
                     help="rebuild each PDF from its saved note; no model calls, nothing spent")
+    ap.add_argument("--sync", action="store_true",
+                    help="read documents one call at a time at the full rate, not as a "
+                         "half-price batch")
     ap.add_argument("--refresh", action="store_true",
                     help="first bring these plans' inputs up to date")
     return ap
@@ -168,6 +176,16 @@ def main(argv: list[str] | None = None) -> int:
                 return code
             import summarizer
             client = summarizer._get_client()
+
+        if not args.sync:
+            # Every plan's pending documents in one go, at the batch rate. What
+            # a batch could not read is picked up by the per-plan read below.
+            todo = [d for s in surveys.values() for d in s["todo"]]
+            got = facts.read_pending_batch(session, client, todo, args.budget, spent,
+                                           state_path=BATCH_STATE)
+            spent += got["spent"]
+            print(f"Batch: read {_plural(got['read'], 'document')}, "
+                  f"{len(got['failed'])} failed; ${got['spent']:.2f}")
 
         outcomes: dict[str, str] = {}
         for plan_id, s in surveys.items():

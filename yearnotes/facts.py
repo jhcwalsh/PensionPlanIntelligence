@@ -19,6 +19,7 @@ import hashlib
 import json
 import os
 from decimal import Decimal
+from types import SimpleNamespace
 
 
 import costs
@@ -166,11 +167,41 @@ def _cached_ids(session, doc_ids: list[int]) -> set[int]:
                     PlanNoteFactRead.prompt_hash == prompt_hash())}
 
 
+# A plan whose minutes cover at least this many months is read from its minutes
+# alone. Minutes record what a board decided; its agendas and packs are mostly
+# what was put to it, and they are nine tenths of the pages.
+MINUTES_MONTHS = 3
+
+
+def reading_list(docs: list) -> list:
+    """The board documents of ONE plan that are worth a paid read.
+
+    Two cuts, both made before any money is spent. A byte-identical copy of a
+    document already on the list is left out (a quarter of the corpus on
+    2026-12-12). And where the plan's minutes cover ``MINUTES_MONTHS`` months
+    or more, only the minutes are read; a plan without them is read in full.
+    Reading everything cost about $190 across the corpus, this about $65.
+    """
+    board = [d for d in docs if sources.is_board_material(d)]
+    first = {}
+    for d in sorted(board, key=lambda d: d.id):
+        first.setdefault(d.content_sha256 or ("doc", d.id), d.id)
+    unique = [d for d in board if first[d.content_sha256 or ("doc", d.id)] == d.id]
+    minutes = [d for d in unique if d.doc_type == "minutes"]
+    months = {(when.year, when.month) for when in map(sources.doc_date, minutes) if when}
+    return minutes if len(months) >= MINUTES_MONTHS else unique
+
+
 def pending(session, docs: list) -> list:
-    """Board documents with no read under the current prompt."""
+    """One plan's documents on the reading list with no read under the current prompt.
+
+    A document counts as read when a byte-identical copy of it has been.
+    """
     board = [d for d in docs if sources.is_board_material(d)]
     done = _cached_ids(session, [d.id for d in board])
-    return [d for d in board if d.id not in done]
+    done_hashes = {d.content_sha256 for d in board if d.id in done and d.content_sha256}
+    return [d for d in reading_list(board)
+            if d.id not in done and d.content_sha256 not in done_hashes]
 
 
 def estimate(docs: list, chars: int | None = None) -> Decimal:
@@ -245,6 +276,189 @@ def _store(session, doc_id: int, items: list[dict], dropped: int, cost: Decimal)
         items_json=json.dumps(items), dropped_quotes=dropped,
         model=MODEL, cost_usd=cost))
     session.commit()
+
+
+# ---- the same reads as Message Batches: half the price, nothing waits on them
+
+BATCH_CHARS = 30_000_000        # per batch; the API's ceiling is 256 MB
+BATCH_REQUESTS = 5_000
+
+
+def _custom_id(doc_id: int, part: int, parts: int) -> str:
+    return f"{doc_id}-{part}-{parts}"
+
+
+def _text_of(session, doc_id: int) -> str:
+    # One document's text at a time: these are the largest rows we hold.
+    return (session.query(Document.extracted_text)
+            .filter(Document.id == doc_id).scalar()) or ""
+
+
+def _load_state(path) -> list[str]:
+    try:
+        return list(json.loads(path.read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        return []
+
+
+def _save_state(path, batch_ids: list[str]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(batch_ids), encoding="utf-8")
+
+
+def submit_batches(session, client, todo: list, budget: Decimal,
+                   spent: Decimal = Decimal(0), log=print) -> dict:
+    """Send ``todo`` as Message Batches. Returns the batch ids and what was left out.
+
+    ``todo`` is what ``pending`` returned, for one plan or many. A document is
+    left out, and listed as unread, once the half-price estimate of what has
+    been queued would pass the budget.
+    """
+    out = {"batch_ids": [], "queued": 0, "skipped_short": 0, "not_extracted": [],
+           "unread": [], "estimate": Decimal(0)}
+    requests, size = [], 0
+
+    def flush():
+        nonlocal requests, size
+        if requests:
+            session.commit()            # no transaction held across the network call
+            batch = client.messages.batches.create(requests=requests)
+            log(f"  Batch {batch.id} submitted: {len(requests)} requests")
+            out["batch_ids"].append(batch.id)
+        requests, size = [], 0
+
+    # Read off the ORM objects once: every commit below expires them all, and
+    # touching one afterwards is a round trip to the database per document.
+    plain = [(d.id, d.extraction_status, SimpleNamespace(page_count=d.page_count))
+             for d in todo]
+    for doc_id, status, d in plain:
+        text = _text_of(session, doc_id)
+        if len(text.strip()) < MIN_CHARS:
+            if status != "done":
+                out["not_extracted"].append(doc_id)
+            else:
+                _store(session, doc_id, [], 0, Decimal(0))
+                out["skipped_short"] += 1
+            continue
+        cost = estimate([d], chars=len(text)) / 2
+        if spent + out["estimate"] + cost > budget:
+            out["unread"].append(doc_id)
+            continue
+        parts = chunks(text)
+        if requests and (size + len(text) > BATCH_CHARS
+                         or len(requests) + len(parts) > BATCH_REQUESTS):
+            flush()
+        for n, part in enumerate(parts):
+            requests.append({"custom_id": _custom_id(doc_id, n, len(parts)),
+                             "params": {"model": MODEL, "max_tokens": 4096, "system": _SYSTEM,
+                                        "messages": [{"role": "user", "content": part}]}})
+        size += len(text)
+        out["queued"] += 1
+        out["estimate"] += cost
+    flush()
+    return out
+
+
+def collect_batches(session, client, batch_ids: list[str], log=print,
+                    poll_seconds: float | None = None) -> dict:
+    """Wait for these batches and store every document whose answers all parsed.
+
+    A document with a failed or unparseable part is stored nowhere, so it is
+    still pending and the caller's ordinary read picks it up. A document
+    already read (a batch collected twice) is left alone.
+    """
+    import batching
+    import database
+
+    out = {"read": 0, "dropped_quotes": 0, "failed": [], "spent": Decimal(0)}
+    for batch_id in batch_ids:
+        session.commit()
+        results = batching.run_message_batch(client, [], batch_id=batch_id, log=log,
+                                             poll_seconds=poll_seconds)
+        by_doc: dict[int, dict] = {}
+        for item in results:
+            doc_id, part, parts = (int(x) for x in item.custom_id.split("-"))
+            entry = by_doc.setdefault(doc_id, {"parts": parts, "items": {}, "cost": Decimal(0),
+                                               "ok": True})
+            if item.result.type != "succeeded":
+                entry["ok"] = False
+                continue
+            message = item.result.message
+            entry["cost"] += costs.cost_usd(MODEL, message.usage, batch=True)
+            with costs.track(OPERATION):
+                database.record_api_usage(MODEL, message.usage, batch=True)
+            try:
+                entry["items"][part] = parse_items(message_text(message))
+            except ValueError:
+                entry["ok"] = False
+        for doc_id, entry in by_doc.items():
+            out["spent"] += entry["cost"]            # paid for, whether or not it is usable
+            if not entry["ok"] or len(entry["items"]) != entry["parts"]:
+                out["failed"].append(doc_id)
+                continue
+            if _cached_ids(session, [doc_id]):
+                continue
+            items = [it for part in sorted(entry["items"]) for it in entry["items"][part]]
+            kept, dropped = verify_quotes(items, _text_of(session, doc_id))
+            _store(session, doc_id, kept, dropped, entry["cost"])
+            out["read"] += 1
+            out["dropped_quotes"] += dropped
+    return out
+
+
+def read_each(session, client, docs: list, budget: Decimal,
+              spent: Decimal = Decimal(0)) -> dict:
+    """Read documents already chosen, one call each, at the full rate.
+
+    ``read_pending`` draws up one plan's reading list from what it is given,
+    so a list that mixes plans has to go through it a document at a time.
+    """
+    out = {"read": 0, "skipped_short": 0, "dropped_quotes": 0, "not_extracted": [],
+           "spent": Decimal(0), "unread": [], "errors": []}
+    for d in docs:
+        got = read_pending(session, client, [d], budget, spent + out["spent"])
+        for key, value in got.items():
+            out[key] += value
+    return out
+
+
+def read_pending_batch(session, client, todo: list, budget: Decimal,
+                       spent: Decimal = Decimal(0), state_path=None, log=print,
+                       poll_seconds: float | None = None) -> dict:
+    """Read ``todo`` through the batch API, resuming batches an earlier run left.
+
+    The ids of submitted batches are written to ``state_path`` before the wait
+    and removed once their results are stored, so a run that dies while
+    waiting has paid for nothing it cannot collect: the next run collects
+    those batches first and submits only what is still pending.
+    """
+    if os.environ.get("LLM_MODE") == "mock":
+        return {**read_each(session, None, todo, budget, spent), "failed": []}
+    out = {"read": 0, "dropped_quotes": 0, "failed": [], "spent": Decimal(0),
+           "skipped_short": 0, "not_extracted": [], "unread": []}
+
+    def merge(got: dict) -> None:
+        for key in ("read", "dropped_quotes", "spent"):
+            out[key] += got[key]
+        out["failed"] += got["failed"]
+
+    left = _load_state(state_path) if state_path else []
+    if left:
+        log(f"  Collecting {len(left)} batch(es) left by an earlier run")
+        merge(collect_batches(session, client, left, log, poll_seconds))
+        _save_state(state_path, [])
+        done = _cached_ids(session, [d.id for d in todo])
+        todo = [d for d in todo if d.id not in done]
+
+    sent = submit_batches(session, client, todo, budget, spent + out["spent"], log)
+    for key in ("skipped_short", "not_extracted", "unread"):
+        out[key] = sent[key]
+    if state_path:
+        _save_state(state_path, sent["batch_ids"])
+    merge(collect_batches(session, client, sent["batch_ids"], log, poll_seconds))
+    if state_path:
+        _save_state(state_path, [])
+    return out
 
 
 def facts_for(session, docs: list) -> list[dict]:
