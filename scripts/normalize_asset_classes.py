@@ -66,7 +66,10 @@ For each raw label, decide:
    - "hedge_funds_absolute_return" — hedge funds, alternatives, absolute return
    - "cash_short_term" — cash, short-term instruments, money market
    - "opportunistic_other" — opportunistic, other, multi-strategy
-   - "total" — total fund, blended allocation, composite
+   - "total" — the whole fund only (total fund, total plan, total portfolio,
+     a blended allocation of the entire plan). A programme total or composite
+     of one class ("Total Private Equity", "Total Fixed Income", "Equity
+     Composite") is that class, never "total"
    - "unmapped" — genuinely ambiguous, unknown, or not an asset class (e.g. "Staff", "Performance")
 
    If a label is ambiguous or doesn't fit (e.g. "Other", "TBD", "Staff", "YTD Return"),
