@@ -4968,7 +4968,7 @@
     "confidence": "high"
   },
   "Growth (Total)": {
-    "canonical": "total",
+    "canonical": "unmapped",
     "confidence": "medium"
   },
   "Growth (multi-asset)": {
@@ -5660,7 +5660,7 @@
     "confidence": "medium"
   },
   "Income (Total)": {
-    "canonical": "total",
+    "canonical": "unmapped",
     "confidence": "medium"
   },
   "Income Assets": {
@@ -10444,8 +10444,8 @@
     "confidence": "medium"
   },
   "Private Markets (Total)": {
-    "canonical": "total",
-    "confidence": "medium"
+    "canonical": "opportunistic_other",
+    "confidence": "high"
   },
   "Private Markets - Climate Solutions": {
     "canonical": "opportunistic_other",
@@ -12064,8 +12064,8 @@
     "confidence": "medium"
   },
   "Real Return (Interim Total)": {
-    "canonical": "total",
-    "confidence": "medium"
+    "canonical": "real_assets_infrastructure",
+    "confidence": "high"
   },
   "Real Return (KERS Hazardous Pension Fund and KRS Insurance Trust Fund)": {
     "canonical": "total",
@@ -12336,11 +12336,11 @@
     "confidence": "high"
   },
   "Risk Mitigation (Interim Total)": {
-    "canonical": "total",
+    "canonical": "unmapped",
     "confidence": "medium"
   },
   "Risk Mitigation (Total)": {
-    "canonical": "total",
+    "canonical": "unmapped",
     "confidence": "medium"
   },
   "Risk Mitigation Strategies": {
@@ -13548,7 +13548,7 @@
     "confidence": "medium"
   },
   "Total Debt": {
-    "canonical": "total",
+    "canonical": "fixed_income_core",
     "confidence": "high"
   },
   "Total Diversified Real Assets (Legacy)": {
@@ -13564,7 +13564,7 @@
     "confidence": "high"
   },
   "Total Domestic Equity Composite": {
-    "canonical": "total",
+    "canonical": "public_equity_us",
     "confidence": "high"
   },
   "Total Domestic Large Cap Equity": {
@@ -13584,11 +13584,11 @@
     "confidence": "high"
   },
   "Total Equities": {
-    "canonical": "total",
+    "canonical": "public_equity_global",
     "confidence": "high"
   },
   "Total Equities (including REITs)": {
-    "canonical": "total",
+    "canonical": "public_equity_global",
     "confidence": "high"
   },
   "Total Equity": {
@@ -13596,23 +13596,23 @@
     "confidence": "medium"
   },
   "Total Equity (High-Level Exposure)": {
-    "canonical": "total",
+    "canonical": "public_equity_global",
     "confidence": "high"
   },
   "Total Equity Composite": {
-    "canonical": "total",
+    "canonical": "public_equity_global",
     "confidence": "high"
   },
   "Total Equity Securities": {
-    "canonical": "total",
+    "canonical": "public_equity_global",
     "confidence": "high"
   },
   "Total Fixed Income": {
-    "canonical": "total",
+    "canonical": "fixed_income_core",
     "confidence": "high"
   },
   "Total Fixed Income Segment": {
-    "canonical": "total",
+    "canonical": "fixed_income_core",
     "confidence": "high"
   },
   "Total Fund": {
@@ -13952,47 +13952,47 @@
     "confidence": "high"
   },
   "Total Global Equity": {
-    "canonical": "total",
+    "canonical": "public_equity_global",
     "confidence": "high"
   },
   "Total Global Equity (Legacy)": {
-    "canonical": "total",
+    "canonical": "public_equity_global",
     "confidence": "high"
   },
   "Total Global Equity Composite": {
-    "canonical": "total",
+    "canonical": "public_equity_global",
     "confidence": "high"
   },
   "Total Global Fixed Income": {
-    "canonical": "total",
+    "canonical": "fixed_income_core",
     "confidence": "high"
   },
   "Total Global Fixed Income (Insurance)": {
-    "canonical": "total",
+    "canonical": "fixed_income_core",
     "confidence": "high"
   },
   "Total Global Fixed Income (Legacy)": {
-    "canonical": "total",
+    "canonical": "fixed_income_core",
     "confidence": "high"
   },
   "Total Global Real Assets": {
-    "canonical": "total",
+    "canonical": "real_assets_infrastructure",
     "confidence": "high"
   },
   "Total Global Real Assets (Insurance)": {
-    "canonical": "total",
+    "canonical": "real_assets_infrastructure",
     "confidence": "high"
   },
   "Total Global Real Assets (Legacy)": {
-    "canonical": "total",
+    "canonical": "real_assets_infrastructure",
     "confidence": "high"
   },
   "Total Global Real Estate": {
-    "canonical": "total",
+    "canonical": "real_estate",
     "confidence": "high"
   },
   "Total Hedge Funds": {
-    "canonical": "total",
+    "canonical": "hedge_funds_absolute_return",
     "confidence": "high"
   },
   "Total Hedged Funds": {
@@ -14000,43 +14000,43 @@
     "confidence": "high"
   },
   "Total High Yield": {
-    "canonical": "total",
+    "canonical": "fixed_income_credit",
     "confidence": "high"
   },
   "Total High Yield Income (Legacy)": {
-    "canonical": "total",
+    "canonical": "fixed_income_credit",
     "confidence": "high"
   },
   "Total Income": {
-    "canonical": "total",
-    "confidence": "high"
+    "canonical": "unmapped",
+    "confidence": "medium"
   },
   "Total Infrastructure": {
-    "canonical": "total",
+    "canonical": "real_assets_infrastructure",
     "confidence": "high"
   },
   "Total International - World ex-USA": {
-    "canonical": "total",
+    "canonical": "public_equity_non_us",
     "confidence": "high"
   },
   "Total International Emerging Mkts": {
-    "canonical": "total",
+    "canonical": "public_equity_non_us",
     "confidence": "high"
   },
   "Total International Equity": {
-    "canonical": "total",
+    "canonical": "public_equity_non_us",
     "confidence": "high"
   },
   "Total International Fund of Funds": {
-    "canonical": "total",
-    "confidence": "high"
+    "canonical": "unmapped",
+    "confidence": "medium"
   },
   "Total Intl. Equity Composite": {
-    "canonical": "total",
+    "canonical": "public_equity_non_us",
     "confidence": "high"
   },
   "Total Investment Grade Fixed Income": {
-    "canonical": "total",
+    "canonical": "fixed_income_core",
     "confidence": "high"
   },
   "Total Investments": {
@@ -14044,11 +14044,11 @@
     "confidence": "high"
   },
   "Total Net Leverage (Cash + Leverage)": {
-    "canonical": "total",
-    "confidence": "high"
+    "canonical": "unmapped",
+    "confidence": "medium"
   },
   "Total Non U.S. Equity Composite": {
-    "canonical": "total",
+    "canonical": "public_equity_non_us",
     "confidence": "high"
   },
   "Total Non-U.S. Equity": {
@@ -14060,7 +14060,7 @@
     "confidence": "high"
   },
   "Total Notional Exposure (Including Leverage)": {
-    "canonical": "total",
+    "canonical": "unmapped",
     "confidence": "medium"
   },
   "Total Opportunistic Fixed Income": {
@@ -14068,7 +14068,7 @@
     "confidence": "medium"
   },
   "Total Opportunistic/Alternatives": {
-    "canonical": "total",
+    "canonical": "opportunistic_other",
     "confidence": "high"
   },
   "Total Other": {
@@ -14076,11 +14076,11 @@
     "confidence": "medium"
   },
   "Total Other (Private Equity + Private Credit + Infrastructure + Derivatives)": {
-    "canonical": "total",
+    "canonical": "opportunistic_other",
     "confidence": "high"
   },
   "Total Other Real Assets": {
-    "canonical": "total",
+    "canonical": "real_assets_infrastructure",
     "confidence": "high"
   },
   "Total Pension (CAPP)": {
@@ -14104,11 +14104,11 @@
     "confidence": "high"
   },
   "Total Private Assets": {
-    "canonical": "total",
-    "confidence": "medium"
+    "canonical": "opportunistic_other",
+    "confidence": "high"
   },
   "Total Private Credit (Legacy)": {
-    "canonical": "total",
+    "canonical": "private_credit",
     "confidence": "high"
   },
   "Total Private Debt": {
@@ -14116,11 +14116,11 @@
     "confidence": "high"
   },
   "Total Private Equity": {
-    "canonical": "total",
+    "canonical": "private_equity",
     "confidence": "high"
   },
   "Total Private Equity (Legacy)": {
-    "canonical": "total",
+    "canonical": "private_equity",
     "confidence": "high"
   },
   "Total Private Investment Partnerships": {
@@ -14132,7 +14132,7 @@
     "confidence": "medium"
   },
   "Total Private Markets": {
-    "canonical": "total",
+    "canonical": "opportunistic_other",
     "confidence": "high"
   },
   "Total Private Markets and Alternatives": {
@@ -14144,31 +14144,31 @@
     "confidence": "high"
   },
   "Total Private Risk Assets": {
-    "canonical": "total",
+    "canonical": "opportunistic_other",
     "confidence": "high"
   },
   "Total Public Equity": {
-    "canonical": "total",
+    "canonical": "public_equity_global",
     "confidence": "high"
   },
   "Total Public Risk Assets": {
-    "canonical": "total",
-    "confidence": "high"
+    "canonical": "unmapped",
+    "confidence": "medium"
   },
   "Total Real Assets": {
-    "canonical": "total",
+    "canonical": "real_assets_infrastructure",
     "confidence": "high"
   },
   "Total Real Estate": {
-    "canonical": "total",
+    "canonical": "real_estate",
     "confidence": "high"
   },
   "Total Real Estate (Insurance)": {
-    "canonical": "total",
+    "canonical": "real_estate",
     "confidence": "high"
   },
   "Total Real Estate (Legacy)": {
-    "canonical": "total",
+    "canonical": "real_estate",
     "confidence": "high"
   },
   "Total Real Estate (ex REITs)": {
@@ -14176,7 +14176,7 @@
     "confidence": "high"
   },
   "Total Real Return": {
-    "canonical": "total",
+    "canonical": "real_assets_infrastructure",
     "confidence": "high"
   },
   "Total Return Fixed Income": {
@@ -14188,19 +14188,19 @@
     "confidence": "high"
   },
   "Total Safe Assets": {
-    "canonical": "total",
-    "confidence": "high"
+    "canonical": "unmapped",
+    "confidence": "medium"
   },
   "Total Short-Term Fixed Income (Insurance)": {
-    "canonical": "total",
+    "canonical": "cash_short_term",
     "confidence": "high"
   },
   "Total Stable Value": {
-    "canonical": "total",
+    "canonical": "cash_short_term",
     "confidence": "high"
   },
   "Total Stocks": {
-    "canonical": "total",
+    "canonical": "public_equity_global",
     "confidence": "high"
   },
   "Total Structured Fixed Income": {
@@ -14208,7 +14208,7 @@
     "confidence": "medium"
   },
   "Total Timber": {
-    "canonical": "total",
+    "canonical": "real_assets_infrastructure",
     "confidence": "high"
   },
   "Total Trust": {
@@ -14216,7 +14216,7 @@
     "confidence": "high"
   },
   "Total U.S. Equity": {
-    "canonical": "total",
+    "canonical": "public_equity_us",
     "confidence": "high"
   },
   "Total U.S. Equity Composite": {
@@ -14252,8 +14252,8 @@
     "confidence": "high"
   },
   "Total equities (including REITs)": {
-    "canonical": "total",
-    "confidence": "medium"
+    "canonical": "public_equity_global",
+    "confidence": "high"
   },
   "Total fixed income": {
     "canonical": "fixed_income_core",
