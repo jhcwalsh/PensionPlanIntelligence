@@ -50,7 +50,9 @@ def norm_tokens(s: str | None) -> list[str]:
     if not s:
         return []
     s = s.lower().replace("&", " and ")
-    s = re.sub(r"[()\[\]/,;:]", " ", s)
+    # The pipe is the fund key's own separator (manager|series|number), so one
+    # left in a name makes a key that cannot be split back into three.
+    s = re.sub(r"[()\[\]/,;:|]", " ", s)
     s = re.sub(r"[.'’\"]", "", s)          # "l.p." -> "lp", "o'neil" -> "oneil"
     return [t.strip("-") for t in s.split() if t.strip("-")]
 

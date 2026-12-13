@@ -14,6 +14,7 @@
 - `scripts/run_year_review.bat` and a one-off Task Scheduler job, `PensionPipeline-YearReview`,
   2026-12-14 12:00 local, budget $45. Nothing has been spent yet.
 - Tests: `tests/test_yearnotes_batch.py`, `tests/test_year_review.py`. Full suite: 1411 passed, 30 skipped. Spec in `docs/superpowers/specs/`.
+- Later: the nightly "Build fund commitments" step failed on 2026-12-13 (`ValueError` at `funds/build.py:322`). SAFPPF's manager "Manulife | Comvest Credit Partners" put a fourth part into a fund key. `funds/identity.py` `norm_tokens` now treats the pipe as a separator; test added. The failed rebuild rolled back, so the table still holds the 12 Dec build.
 
 **Why**
 - James chose minutes-first batched reads, and the review beside the January annual briefing.

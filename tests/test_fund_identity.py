@@ -72,3 +72,14 @@ def test_generic_name_without_manager_words_has_no_key():
     m = norm_manager("Audax")
     assert fund_key(m, parse_fund_name("Fund III", "Audax")) is None
     assert fund_key(m, parse_fund_name("Audax Fund III", "Audax")) == "audax||3"
+
+
+def test_a_pipe_in_a_name_never_reaches_the_key():
+    # A fund key is manager|series|number and is split on the pipe. SAFPPF's
+    # 'Manulife | Comvest Credit Partners' made a four-part key and stopped the
+    # nightly rebuild on 2026-12-13.
+    manager = "Manulife | Comvest Credit Partners (MCCP)"
+    mnorm = norm_manager(manager)
+    assert "|" not in mnorm
+    key = fund_key(mnorm, parse_fund_name("Comvest Credit Partners | Evergreen Fund", manager))
+    assert key.count("|") == 2
