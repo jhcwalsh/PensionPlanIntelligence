@@ -36,12 +36,20 @@ def absolute_url(href: str) -> str:
     return f"{base}/{href}"
 
 
-def markdown_to_pdf_bytes(title: str, date_str: str, markdown_text: str) -> bytes:
+_FIGURE_LINE = re.compile(r"<!--\s*chart:\s*([\w-]+)\s*-->")
+
+
+def markdown_to_pdf_bytes(title: str, date_str: str, markdown_text: str,
+                          figures: dict | None = None) -> bytes:
     """Convert a markdown note to a PDF using reportlab.
 
     Relative links (e.g. ``?doc=42``) are rewritten to absolute URLs
     using ``APP_BASE_URL`` so they resolve correctly when the PDF is
     opened outside the app.
+
+    ``figures`` maps a name to a reportlab flowable (a chart). A line
+    ``<!-- chart: name -->`` in the markdown is replaced by it; a markdown
+    viewer shows nothing there. Any other HTML comment line is dropped.
     """
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
@@ -85,6 +93,9 @@ def markdown_to_pdf_bytes(title: str, date_str: str, markdown_text: str) -> byte
         "NoteCell", parent=body_style,
         fontSize=8, leading=10, spaceAfter=0,
     )
+    # A Paragraph carries its own colour and ignores the table's TEXTCOLOR,
+    # so the header row needs a style of its own or it prints black on navy.
+    head_style = ParagraphStyle("NoteHead", parent=cell_style, textColor=colors.white)
 
     def inline_html(text: str) -> str:
         text = re.sub(
@@ -129,7 +140,7 @@ def markdown_to_pdf_bytes(title: str, date_str: str, markdown_text: str) -> byte
             while i < len(lines) and "|" in lines[i] and lines[i].strip():
                 rows.append(split_row(lines[i]))
                 i += 1
-            data = [[Paragraph(f"<b>{inline_html(h)}</b>", cell_style) for h in headers]]
+            data = [[Paragraph(f"<b>{inline_html(h)}</b>", head_style) for h in headers]]
             data.extend(
                 [Paragraph(inline_html(c), cell_style) for c in row]
                 for row in rows
@@ -152,6 +163,14 @@ def markdown_to_pdf_bytes(title: str, date_str: str, markdown_text: str) -> byte
             continue
 
         if not stripped or stripped.startswith("---") or stripped.startswith("*Generated"):
+            i += 1
+            continue
+        if stripped.startswith("<!--"):
+            m = _FIGURE_LINE.fullmatch(stripped)
+            if m and figures and m.group(1) in figures:
+                story.append(Spacer(1, 4))
+                story.append(figures[m.group(1)])
+                story.append(Spacer(1, 6))
             i += 1
             continue
         if stripped.startswith("## "):

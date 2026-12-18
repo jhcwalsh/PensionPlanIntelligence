@@ -16,8 +16,10 @@ Two dates per document, deliberately separate:
 """
 from __future__ import annotations
 
+import re
+from urllib.parse import unquote
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 
 from database import Document, NON_MEETING_DOC_TYPES, as_utc
 
@@ -43,14 +45,53 @@ def is_monthly_report(doc) -> bool:
     return doc.plan_id == COMPTROLLER_ID and doc.doc_type == "performance"
 
 
+_YEAR = re.compile(r"(?<!\d)(19[89]\d|20[0-3]\d)(?!\d)")
+
+
+def _name(doc) -> str:
+    return unquote(doc.filename or "").replace("+", " ")     # "Agenda%202016%2009%2026"
+
+
+def filename_date(doc) -> date | None:
+    """The date in the filename, if it holds one that is not after the download."""
+    from extractor import parse_date_from_filename      # heavy module, wanted only here
+    named = parse_date_from_filename(_name(doc))
+    got = _d(doc.downloaded_at)
+    if named is None or (got and named.date() > got + timedelta(days=60)):
+        return None
+    return named.date()
+
+
+def is_undated(doc) -> bool:
+    """Nothing but the day it was downloaded says when this document is from."""
+    return (not doc.meeting_date and not is_monthly_report(doc)
+            and filename_date(doc) is None and not _YEAR.search(_name(doc)))
+
+
 def doc_date(doc) -> date | None:
+    """When the document belongs in time.
+
+    A document with no meeting date is usually one the extractor could not
+    date *because it is old*: it throws out a date more than five years before
+    the download. A backfilled archive (CCCERA's minutes from 2010, fetched in
+    2026) would then be dated by its download and land in this year's window.
+    So the filename is asked first, and the download date stands in only when
+    the filename names no earlier time.
+    """
     if doc.meeting_date:
         return _d(doc.meeting_date)
     if is_monthly_report(doc):
         ym = city_funds.report_month(doc.filename)
         if ym:
             return city_funds.month_end(*ym)
-    return _d(doc.downloaded_at)
+    got = _d(doc.downloaded_at)
+    named = filename_date(doc)
+    if named:
+        return named
+    years = [int(y) for y in _YEAR.findall(_name(doc))]
+    if years and got and max(years) < got.year - 1:
+        return date(max(years), 12, 31)         # no later than the newest year it names
+    return got
 
 
 def data_as_of(doc) -> date | None:

@@ -507,6 +507,15 @@ python -m scripts.build_year_review --approve --skip-reads   # rewrite from what
   private credit, is a programme total.
 - Never run it with `LLM_MODE=mock --approve` against Neon: the mock read
   stores a "Mock fact" row for every pending document.
+- **A document with no meeting date is dated by its filename, not its download**
+  (`sources.doc_date`, fixed 2026-12-17; the plan notes share it). Undated
+  documents are mostly old archives: 1,950 of them sat in the 2026 window and
+  supplied a third of the first review's facts. A document only its download
+  dates (`sources.is_undated`) gives the review no facts at all.
+- Also code, not model: the charts (`yearreview/charts.py`, placed where the
+  markdown has `<!-- chart: name -->`), the topic counts, and the appendix row
+  per plan, which the writer never sees. The consultant table's rows come from
+  the writer, but each is kept only if the fact it cites names that firm.
 - `scripts/run_year_review.bat` is the one-off Task Scheduler job
   (`PensionPipeline-YearReview`, 2026-12-14 12:00 local).
 

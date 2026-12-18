@@ -34,7 +34,7 @@ from pathlib import Path
 import database
 from insights.render import markdown_to_pdf_bytes
 from yearnotes import facts, output, sources
-from yearreview import compose, data
+from yearreview import charts, compose, data
 
 COMPOSE_ESTIMATE = Decimal("3.00")
 RETRY_LIMIT = 50            # failed reads retried one call at a time, at the full rate
@@ -131,7 +131,8 @@ def main(argv: list[str] | None = None) -> int:
         md_path.write_text(result.markdown, encoding="utf-8", newline="\n")
         body = result.markdown.split("\n", 3)[-1]           # the PDF sets its own title
         pdf_path.write_bytes(markdown_to_pdf_bytes(
-            compose.title(dossier), f"{run_date.day} {run_date:%B %Y}", body))
+            compose.title(dossier), f"{run_date.day} {run_date:%B %Y}", body,
+            figures=charts.build(dossier)))
         print(f"Written {md_path} and {pdf_path.name}")
         print(f"Spent ${spent:.2f}")
         return 1 if result.dropped else 0

@@ -19,12 +19,15 @@ Three rules decide what gets in:
 from __future__ import annotations
 
 import json
+import re
 import statistics
 from collections import defaultdict
 from datetime import date
 
+from sqlalchemy import or_
+
 from database import (Document, Fund, FundCommitment, Plan, PlanAssetClassHorizon,
-                      PlanNoteFactRead)
+                      PlanNoteFactRead, Summary)
 from yearnotes import city_funds, dossier as plan_dossier, facts, performance, sources
 from yearnotes.city_funds import COMPTROLLER_ID
 from yearnotes.commitments import CLASS_LABELS as PRIVATE_LABELS, PRIVATE_CLASSES
@@ -34,7 +37,50 @@ MIN_PLANS = 10
 TOTAL_BOUNDS = (-25.0, 35.0)
 CLASS_BOUNDS = (-60.0, 90.0)
 MULTI_YEAR = ("3y", "5y", "10y")
-CATEGORIES = ("ips", "staffing", "other")
+CATEGORIES = ("ips", "staffing", "consultants", "other")
+# A fact about an investment consultant is filed on its own, whatever the read called it.
+CONSULTANT = re.compile(
+    r"consultant|consulting|\bNEPC\b|Meketa|Callan|\bAon\b|Verus|Wilshire|\bRVK\b|Mercer|"
+    r"Cambridge Associates|StepStone|Hamilton Lane|Albourne|Townsend|Segal Marco|Marquette|"
+    r"Cliffwater|Aksia|Mariner|AndCo|Fiducient|Asset Consulting Group", re.I)
+# What boards talked about, counted from the summaries' topic lists. A theme is
+# a pattern over topic strings, so the count is of plans whose documents list
+# it as a topic, not of every passing mention.
+AI = re.compile(r"\bAI\b|artificial intelligence|machine learning|generative", re.I)
+THEMES = {
+    "Asset allocation and asset-liability studies":
+        r"asset allocation|asset[- ]liability|capital markets? (?:assumptions|expectations)",
+    "Private equity": r"private equity",
+    "Private credit": r"private (?:credit|debt)|direct lending",
+    "Real estate and real assets": r"real estate|real assets?|infrastructure",
+    "Hedge funds": r"hedge funds?|absolute return",
+    "Actuarial valuation and funding":
+        r"actuarial|funded (?:status|ratio)|contribution rates?|assumed rate|discount rate",
+    "Manager searches and terminations":
+        r"manager (?:search|termination|hire|selection)|\brfps?\b|request for proposals?",
+    "Fees and costs": r"\bfees?\b|cost (?:savings?|reduction)|expenses?",
+    "Liquidity and cash flow": r"liquidity|cash flow",
+    "Risk management": r"\brisk\b",
+    "Legislation": r"legislat",
+    "Litigation": r"litigation|lawsuit|class action",
+    "ESG, climate and proxy voting":
+        r"\besg\b|climate|proxy voting|sustainab|divest|stewardship",
+    "Cybersecurity and technology": r"cyber|information (?:security|technology)|data breach",
+    "Artificial intelligence": AI.pattern,
+    "Tariffs and trade": r"tariff|trade (?:war|policy)",
+    "Digital assets": r"crypto|bitcoin|digital assets?|blockchain",
+    "Cost-of-living adjustments": r"\bcolas?\b|cost[- ]of[- ]living",
+    "Emerging and diverse managers": r"emerging managers?|diverse managers?",
+    "Executive recruitment and succession": r"recruitment|succession|executive search",
+    "Budget": r"budget",
+    "Audit": r"audit",
+}
+# Narrow enough that the database sends only the summaries that mention it:
+# a bare "%AI%" matches "said" and "retain", which is every summary we hold.
+_AI_LIKE = ["%artificial intelligence%", "%machine learning%", "%generative%"] + [
+    f"%{a}AI{b}%" for a in (" ", "(", "/", "-") for b in (" ", ",", ".", ")", "-", "/", ";", ":", "'")]
+AI_PER_DOCUMENT = 2
+AI_CHARS = 320
 
 CLASS_LABELS = {
     "public_equity_us": "US equity", "public_equity_non_us": "Non-US equity",
@@ -191,15 +237,26 @@ def plan_documents(session, start: date, end: date) -> dict[str, list]:
 
 
 def all_facts(session, docs_by_plan: dict[str, list], names: dict[str, str]) -> dict:
-    """Every cached fact for these documents, by category, newest first."""
+    """Every cached fact for these documents, by category, newest first.
+
+    A document that nothing dates but its download is left out. Most of those
+    are archives fetched this year, and a hire recorded in 2010 minutes is not
+    this year's news.
+    """
     by_cat: dict[str, list] = {c: [] for c in CATEGORIES}
     read_plans = set()
+    undated = 0
     for plan_id, docs in docs_by_plan.items():
-        for it in facts.facts_for(session, docs):
+        dated = [d for d in docs if not sources.is_undated(d)]
+        undated += len(docs) - len(dated)
+        for it in facts.facts_for(session, dated):
             read_plans.add(plan_id)
-            by_cat[it["category"]].append({
+            text = plan_dossier.shown_text(it)
+            cat = ("consultants" if CONSULTANT.search(text) and it["category"] != "staffing"
+                   else it["category"])
+            by_cat[cat].append({
                 "plan": names.get(plan_id, plan_id), "date": it["date"].isoformat(),
-                "text": plan_dossier.shown_text(it), "quote": it["quote"],
+                "text": text, "quote": it["quote"],
                 "document_id": it["document_id"]})
     out = {}
     n = 0
@@ -211,7 +268,106 @@ def all_facts(session, docs_by_plan: dict[str, list], names: dict[str, str]) -> 
         out[cat] = {"plans_with_an_item": len({i["plan"] for i in items}),
                     "item_count": len(items), "items": items}
     out["plans_read"] = len(read_plans)
+    out["undated_documents_left_out"] = undated
     return out
+
+
+def _sentences(text: str) -> list[str]:
+    return [p.strip() for p in re.split(r"(?<=[.!?])\s+|;\s+", text or "") if p.strip()]
+
+
+def topics(session, docs_by_plan: dict[str, list], names: dict[str, str]) -> dict:
+    """Themes counted over the summaries' topic lists, and what was said about AI."""
+    where = {d.id: (plan_id, sources.doc_date(d)) for plan_id, docs in docs_by_plan.items()
+             for d in docs if not sources.is_undated(d)}
+    ids = list(where)
+    plans_by_theme = {t: set() for t in THEMES}
+    docs_by_theme = dict.fromkeys(THEMES, 0)
+    patterns = {t: re.compile(p, re.I) for t, p in THEMES.items()}
+    summarised = 0
+    for n in range(0, len(ids), 2000):
+        for doc_id, raw in (session.query(Summary.document_id, Summary.key_topics)
+                            .filter(Summary.document_id.in_(ids[n:n + 2000]))):
+            summarised += 1
+            try:
+                listed = " | ".join(t for t in json.loads(raw or "[]") if isinstance(t, str))
+            except ValueError:
+                continue
+            for theme, pat in patterns.items():
+                if pat.search(listed):
+                    plans_by_theme[theme].add(where[doc_id][0])
+                    docs_by_theme[theme] += 1
+    themes = sorted(({"theme": t, "plans": len(plans_by_theme[t]), "documents": docs_by_theme[t]}
+                     for t in THEMES if plans_by_theme[t]),
+                    key=lambda x: (-x["plans"], -x["documents"]))
+
+    # The AI passages: only the summaries that mention it are fetched.
+    items, seen, ai_plans, ai_docs = [], set(), set(), 0
+    for n in range(0, len(ids), 2000):
+        q = (session.query(Summary.document_id, Summary.summary_text)
+             .filter(Summary.document_id.in_(ids[n:n + 2000]),
+                     or_(*[Summary.summary_text.like(p) for p in _AI_LIKE])))
+        for doc_id, text in q:
+            hits = [s for s in _sentences(text) if AI.search(s)][:AI_PER_DOCUMENT]
+            if not hits:
+                continue
+            plan_id, when = where[doc_id]
+            ai_plans.add(plan_id)
+            ai_docs += 1
+            for s in hits:
+                s = s[:AI_CHARS]
+                if (plan_id, s) not in seen:
+                    seen.add((plan_id, s))
+                    items.append({"plan": names.get(plan_id, plan_id),
+                                  "date": when.isoformat(), "text": s,
+                                  "document_id": doc_id})
+    items.sort(key=lambda i: (i["date"], i["document_id"]), reverse=True)
+    for n, it in enumerate(items, 1):
+        it["ref"] = 100000 + n
+    return {"documents_with_a_summary": summarised, "themes": themes,
+            "ai": {"plans_with_a_mention": len(ai_plans), "documents_with_a_mention": ai_docs,
+                   "item_count": len(items), "items": items}}
+
+
+def appendix(session, docs_by_plan: dict[str, list], start: date, end: date) -> dict:
+    """One row per plan: what we hold for it. For the appendix table, never the writer."""
+    rows_kept, _ = _horizon_rows(session, quarters(start, end))
+    year_ends = defaultdict(set)
+    for r in rows_kept:
+        if r["asset_class"] == "total" and r["horizon"] == "annual":
+            year_ends[r["plan_id"]].add(r["period_end"])
+    commits = defaultdict(int)
+    for (plan_id,) in (session.query(FundCommitment.plan_id)
+                       .filter(FundCommitment.status == "approved",
+                               FundCommitment.asset_class.in_(PRIVATE_CLASSES),
+                               FundCommitment.fund_name_raw.isnot(None),
+                               FundCommitment.first_seen >= start.isoformat(),
+                               FundCommitment.first_seen <= end.isoformat())):
+        commits[plan_id] += 1
+    read = set()
+    all_ids = [d.id for docs in docs_by_plan.values() for d in docs]
+    for n in range(0, len(all_ids), 2000):
+        read |= {i for (i,) in session.query(PlanNoteFactRead.document_id).filter(
+            PlanNoteFactRead.document_id.in_(all_ids[n:n + 2000]),
+            PlanNoteFactRead.prompt_hash == facts.prompt_hash())}
+    rows = []
+    for plan in session.query(Plan).order_by(Plan.name):
+        if plan.id not in docs_by_plan:
+            continue
+        docs = docs_by_plan[plan.id]
+        listed = facts.reading_list(docs)
+        minutes = [d for d in docs if d.doc_type == "minutes"]
+        basis = ("" if not listed else
+                 "Minutes" if all(d.doc_type == "minutes" for d in listed) else "All documents")
+        rows.append({
+            "plan": plan.abbreviation or plan.id, "name": plan.name, "state": plan.state or "",
+            "aum_billions": plan.aum_billions, "board_documents": len(docs),
+            "minutes": len(minutes), "read_from": basis,
+            "documents_read": sum(1 for d in docs if d.id in read),
+            "return_year_ends": sorted(year_ends.get(plan.id, ())),
+            "commitments": commits.get(plan.id, 0)})
+    rows.sort(key=lambda r: r["plan"].lower())
+    return {"rows": rows, "comptroller_commitments": commits.get(COMPTROLLER_ID, 0)}
 
 
 def build(session, run_date: date, docs_by_plan: dict[str, list] | None = None) -> dict:
@@ -233,4 +389,7 @@ def build(session, run_date: date, docs_by_plan: dict[str, list] | None = None) 
         "returns": rets,
         "commitments": commitments(session, start, end, names),
         "facts": all_facts(session, docs_by_plan, names),
+        "topics": topics(session, docs_by_plan, names),
+        # For the appendix table only; compose keeps it from the writer.
+        "appendix": appendix(session, docs_by_plan, start, end),
     }

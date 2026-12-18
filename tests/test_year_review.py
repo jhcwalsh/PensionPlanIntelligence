@@ -128,3 +128,108 @@ def test_approved_mock_run_writes_the_review(seeded, tmp_path, capsys):
     text = (out_dir / "year_review_2026-12-14.md").read_text(encoding="utf-8")
     assert "## Total-fund returns" in text and "## Method and coverage" in text
     assert "Fact reads: 1 documents read" in capsys.readouterr().out
+
+
+# ---- added 2026-12-17: dating, house style, consultants, topics, appendix, charts
+
+
+def test_an_archive_with_no_meeting_date_is_dated_by_its_filename_not_its_download(session):
+    from yearnotes import sources
+    _plans(session, 1)
+    old = doc(session, "p0", "1.11.10_1.pdf", doc_type="minutes", downloaded=date(2026, 11, 13),
+              text=LONG, pages=5)
+    encoded = doc(session, "p0", "Agenda%202016%2009%2026%20Special.pdf",
+                  downloaded=date(2026, 10, 19))
+    year_only = doc(session, "p0", "2011AuditorsReport.pdf", downloaded=date(2026, 10, 1))
+    bare = doc(session, "p0", "agenda.pdf", downloaded=date(2026, 10, 23))
+    assert sources.doc_date(old) == date(2010, 1, 11)
+    assert sources.doc_date(encoded).year == 2016           # "%20"-separated: the year at least
+    assert sources.doc_date(year_only) == date(2011, 12, 31)
+    assert sources.doc_date(bare) == date(2026, 10, 23) and sources.is_undated(bare)
+    in_window = data.plan_documents(session, date(2025, 12, 14), RUN)["p0"]
+    assert [d.filename for d in in_window] == ["agenda.pdf"]
+
+
+def test_an_undated_document_gives_the_review_no_facts(session, monkeypatch):
+    _plans(session, 1)
+    bare = doc(session, "p0", "agenda.pdf", downloaded=date(2026, 10, 23), text=LONG, pages=5)
+    dated = doc(session, "p0", "minutes.pdf", doc_type="minutes", meeting=date(2026, 7, 29),
+                text=LONG, pages=5)
+    fact = {"category": "other", "text": "The Board hired Meketa as general consultant.",
+            "quote": "hired Meketa", "date": date(2026, 7, 29)}
+    monkeypatch.setattr(data.facts, "facts_for", lambda s, docs: [
+        {**fact, "document_id": d.id} for d in docs])
+    got = data.all_facts(session, {"p0": [bare, dated]}, {"p0": "P0"})
+    assert got["undated_documents_left_out"] == 1
+    assert [i["document_id"] for i in got["consultants"]["items"]] == [dated.id]
+    assert got["other"]["items"] == []                      # the consultant fact moved
+
+
+def test_house_style_puts_percent_signs_and_dollar_signs_in():
+    styled = compose.house_style("a median of 14.27 per cent, 9 percent, and 60.8 billion "
+                                 "dollars across 12 plans; ten million dollars; $5 million")
+    assert styled == ("a median of 14.27%, 9%, and $60.8 billion across 12 plans; "
+                      "ten million dollars; $5 million")
+
+
+def test_consultant_rows_must_name_a_firm_the_cited_fact_names():
+    dossier = {"facts": {"consultants": {"items": [
+        {"ref": 7, "plan": "SDCERS", "date": "2026-08-12",
+         "text": "SDCERS issued an RFP for a general investment consultant; Aon is incumbent.",
+         "quote": "RFP for general investment consultant"}]}}}
+    rows = [{"ref": 7, "consultant": "Aon", "role": "General consultant",
+             "change": "Search under way"},
+            {"ref": 7, "consultant": "Meketa", "role": "General", "change": "Hired"},
+            {"ref": 9, "consultant": "Aon", "role": "General", "change": "Hired"},
+            {"ref": 7, "consultant": "Aon", "role": "General", "change": "Promoted"}]
+    table = compose.consultant_table(dossier, rows)
+    assert "| SDCERS | 12 August 2026 | Aon | General consultant | Search under way |" in table
+    assert "Meketa" not in table and table.count("\n") == 2
+
+
+def test_topics_count_plans_by_theme_and_collect_what_was_said_about_ai(session):
+    import json as _json
+    from database import Summary
+    _plans(session, 2)
+    a = doc(session, "p0", "a.pdf", doc_type="minutes", meeting=date(2026, 5, 1))
+    b = doc(session, "p1", "b.pdf", doc_type="minutes", meeting=date(2026, 6, 1))
+    session.add(Summary(document_id=a.id, key_topics=_json.dumps(["AI policy approval",
+                                                                 "Private credit pacing"]),
+                        summary_text="The board said little. It adopted an AI policy for staff."))
+    session.add(Summary(document_id=b.id, key_topics=_json.dumps(["Private credit search"]),
+                        summary_text="Staff retained the manager."))
+    session.commit()
+    t = data.topics(session, {"p0": [a], "p1": [b]}, {"p0": "P0", "p1": "P1"})
+    themes = {x["theme"]: x["plans"] for x in t["themes"]}
+    assert themes["Private credit"] == 2 and themes["Artificial intelligence"] == 1
+    assert [i["text"] for i in t["ai"]["items"]] == ["It adopted an AI policy for staff."]
+    assert t["ai"]["plans_with_a_mention"] == 1
+
+
+def test_the_review_carries_an_appendix_row_per_plan_and_the_writer_never_sees_it(seeded):
+    d = data.build(seeded, RUN)
+    row = next(r for r in d["appendix"]["rows"] if r["plan"] == "P0")
+    assert row["board_documents"] == 1 and row["return_year_ends"] == ["2026Q2"]
+    assert row["commitments"] == 1
+    assert "appendix" not in compose.for_writer(d)
+    text = compose.assemble(d, {}, RUN)
+    assert "## Appendix: fund sources" in text and "| P0 | NY | $1.0bn | 1 | 1 |" in text
+    assert "<!-- chart: total_fund -->" in text
+
+
+def test_charts_are_drawn_and_table_headers_print_white(seeded):
+    from yearreview import charts
+    from insights.render import markdown_to_pdf_bytes
+    d = data.build(seeded, RUN)
+    figures = charts.build(d)
+    assert {"total_fund", "commitments_by_class", "commitments_by_quarter"} <= set(figures)
+    pdf = markdown_to_pdf_bytes("T", "17 December 2026", compose.assemble(d, {}, RUN),
+                                figures=figures)
+    assert pdf[:4] == b"%PDF"
+    import fitz
+    page = fitz.open(stream=pdf, filetype="pdf")[0]
+    spans = [s for b in page.get_text("dict")["blocks"] for l in b.get("lines", [])
+             for s in l["spans"]]
+    head = next(s for s in spans if s["text"].strip() == "Plans")
+    assert head["color"] == 0xFFFFFF
+    assert not any("chart:" in s["text"] for s in spans)

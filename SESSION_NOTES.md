@@ -1,5 +1,46 @@
 # Session notes
 
+## 2026-12-17 — Year review written, then rebuilt: old archives were being read as this year's
+
+**Done**
+- The 14 Dec scheduled run was killed two minutes in (exit 0xC000013A: logoff or shutdown). Its
+  five batches were already submitted, so the 16 Dec run collected them and wrote the review:
+  $30.06, all sections passing.
+- **Dating bug found and fixed** (`yearnotes/sources.py` `doc_date`). A document with no meeting
+  date was placed by its download date. Most such documents are undated *because they are old*
+  (the extractor discards a date over five years before the download), so archives fetched this
+  year (CCCERA and ARMB minutes from 2010-18) sat in the window: 1,950 of 8,777 documents, and
+  about a third of the facts. Now the filename's date is used first, then the newest year the
+  filename names; only a file with neither falls back to the download date. The review also
+  takes no facts from a document that only its download dates (`sources.is_undated`, 848).
+- Review rebuilt on James's notes (`yearreview/`, `insights/render.py`): table headers white on
+  navy (a Paragraph ignored the table's TEXTCOLOR; this fixes every briefing PDF); % and $ in
+  prose, by prompt and by code (`compose.house_style`); new sections for consultant hires and
+  changes (with a table) and key topics including AI; charts (`yearreview/charts.py`, reportlab
+  drawings, no new dependency); an appendix with a row per plan.
+- Shortlist now gives each stretch of the year its share of places. The second-pass pick had
+  returned the last quarter only.
+
+**Why**
+- The consultant table's plan and date come from the fact; a row is kept only if the cited
+  fact names the firm. Topics are counted from summaries' `key_topics`, AI passages from
+  `summary_text`, fetched with narrow LIKE patterns so only matching summaries cross the wire.
+- The appendix rows never reach the writer (`compose.for_writer`).
+
+**Broken / unsure**
+- About $9 of the $28 of fact reads went on old archives. Sunk; they stay cached.
+- The first review (16 Dec, v1) quoted old items as this year's, e.g. CCCERA's people items.
+  It is superseded; do not circulate it.
+- AI is "55 plans" by topic list and "74 plans" by mention in a summary. Both are in the text.
+- Not read against sources. People and consultant items still need a human read.
+- The plan year notes share `doc_date`, so a re-run of a note can now drop documents it used.
+- 63 documents await a fact read (about $0.56).
+
+**Next**
+1. Read the review against sources before sharing.
+2. Delete the spent one-off task `PensionPipeline-YearReview` (James's call).
+3. Backfill `meeting_date` for the 1,950 old undated documents so every reader agrees.
+
 ## 2026-12-12 — Cheaper fact reads, a corpus year review, and a run booked for 14 December
 
 **Done**
@@ -307,53 +348,9 @@
 2. Push so the roster picks up the new manager mappings.
 3. Probe the top zero-coverage plans (SFERS, NYCPPF, MN PERA, SURS, WV IMB, SBCERA, FDNY, PSPRS).
 
-## 2026-10-15 — CAFR outline locator: flat, stitched and scrambled bookmarks
-
-**Done**
-- `extract_cafr_investments._locate_via_toc` (also used by the actuarial extractor): a bookmark naming a
-  section ("Investment Section") now wins over looser matches; the earliest one not on a contents page is
-  taken, and the range ends where the next other section starts. Page-less bookmarks (-1, PDFs stitched from
-  separate files) take their children's first page (`_toc_page`). 3 new tests; the ipopif_il fixture now
-  has a real contents page and a next section, and expects 56-73 as the real PDF gives.
-- lacers 29-103 -> 84-99 (allocation 13 -> 7: the 6 dropped rows were actuarial-note duplicates; returns
-  unchanged). pers_phoenix 18-82 -> 61-84 (allocation 15 -> 21, performance 26 -> 97). Backup in scratchpad.
-  +42 asset-class mappings; both twins rebuilt. Actuarial extracts were already on the right pages.
-
-**Why**
-- pers_phoenix's flat outline put "Consultant's Report" at the section's own level and page, so the range
-  was empty and text search took an org chart. lacers's section bookmarks had no page at all.
-
-**Broken / unsure**
-- Old vs new over all 137 latest CAFRs: 12 change, every one checked against its dividers and right.
-  Not yet re-extracted: ipopif_il, nmerb, vrs (0 rows), nv_pers (0/2), kpers_ks (no returns) all sat on
-  1-3 page ranges; bcers_md, hpops, or_pers, pera_colorado have rows but wide ranges. Actuarial extracts
-  for the changed plans are already on the right pages.
-
-- Later: those 9 re-extracted on their latest CAFR only ($0.71 with the mappings). ipopif_il 0 -> 22/8,
-  nmerb 0 -> 19/94, vrs 0 -> 10/31, nv_pers 0/2 -> 6/33, kpers_ks 8/0 -> 8/43 (allocation/performance);
-  the four wide ones about level. +49 mappings, 9 twins rebuilt. Backup in scratchpad.
-
-- Later: FY2024 redone for nv_pers (0/1 -> 5/29), or_pers (pages 5-120 -> 107-120, 8/11 -> 8/30) and vrs
-  (0/0 -> 10/111). +21 mappings. ipopif_il has no FY2024: its second "FY2025" document (id 3109) is the
-  same report at another URL, with an empty extract. The app uses the good one (4925).
-
-- Later: ipopif_il duplicate document 3109 deleted (James's OK) with its extract, summary, section reads,
-  derived performance rows and 15 `performance_observation` rows (a table only the unmerged pdf-retention
-  branch writes; all 15 values also sit on 4925). Its 3 refresh-log rows kept, unlinked. Backup in scratchpad.
-  The PDF file and R2 object are 4925's too (same hash) and were left alone. Performance view rebuilt.
-
-- Later: ipopif_il's `cafr_url_template` replaced by `cafr_url_by_year` (2024, 2025). Each report has its
-  own /Resources/<id>/ and the path after it is ignored, so the template fetched the current report for any
-  year. Neon document 4925's URL corrected from the made-up ".../2024-2026/" to the real 2024-2025 link.
-- Later: full CAFR refresh run locally (monthly workflow steps): 0 new, 133 already have, 10 no URL, 2 failed
-  (ers_hi, trs_texas, as before); FY2026 links all 404 as expected before December. Investment step found
-  only the 15 long-standing skips; actuarial re-read 3 (lacers, bcers_md, pers_ms). $1.21.
-
-**Next**
-1. Add ipopif_il's FY2026 link to `cafr_url_by_year` when the report appears (with the other curated plans).
-
 ## History
 
+- 2026-10-15 — CAFR outline locator taught to read flat, stitched and scrambled bookmarks.
 - 2026-10-14 — ct_trs's "FY2026 CAFR" was its actuarial valuation; fixed.
 - 2026-10-12 — Catch-up after the month-long cron outage: 76 FY2025 CAFRs, Q3 quarterly published;
   September monthly skipped by choice. Open: `upsert_plan` only inserts, so registry fixes miss the DB.
